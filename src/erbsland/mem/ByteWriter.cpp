@@ -16,6 +16,11 @@ void ByteWriter::setPosition(const ByteIndex position) noexcept {
     _position = position;
 }
 
+void ByteWriter::markAsSensitive() noexcept {
+    _block.reserve(ByteCount::one());
+    _block.markAsSensitive();
+}
+
 void ByteWriter::reset() noexcept {
     _block.reset();
     _position = ByteIndex::zero();

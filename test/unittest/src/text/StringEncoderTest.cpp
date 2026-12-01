@@ -71,6 +71,28 @@ private:
     }
 
 public:
+    void testSensitiveSourceStorage() {
+        auto editor = StringEditor{"é"_el};
+        const auto ordinary = StringEncoder{editor}.encode(StringEncoding::Utf16);
+        REQUIRE_FALSE(ordinary.isSensitive());
+        editor.markAsSensitive();
+        const auto utf16 = StringEncoder{editor}.encode(StringEncoding::Utf16);
+        REQUIRE(utf16.isSensitive());
+        REQUIRE_EQUAL(utf16, ordinary);
+        const auto text = String{editor};
+        const auto utf8 = StringEncoder{text}.encode(StringEncoding::Utf8);
+        REQUIRE(utf8.isSensitive());
+        REQUIRE_EQUAL(utf8, (el::ByteBlock{0xc3U, 0xa9U}));
+        auto empty = String{};
+        empty.markAsSensitive();
+        const auto emptyBytes = StringEncoder{empty}.encode(StringEncoding::Utf8);
+        REQUIRE(emptyBytes.isEmpty());
+        REQUIRE(emptyBytes.isSensitive());
+        const auto bomOnly = StringEncoder{empty}.encode(StringEncoding::Utf8, StringBomMode::Require);
+        REQUIRE_EQUAL(bomOnly, (el::ByteBlock{0xefU, 0xbbU, 0xbfU}));
+        REQUIRE(bomOnly.isSensitive());
+    }
+
     void testEncodeUtf8WithoutBom() {
         const auto text = String{"A¢"_el};
 

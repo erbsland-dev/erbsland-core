@@ -130,6 +130,11 @@ public: // conversion
     /// @return The decoded value if the tag, form, content and native range match.
     [[nodiscard]] auto toOctetString(Asn1Tag expected = Asn1UniversalType::OctetString) const noexcept
         -> std::optional<mem::ByteBlock>;
+    /// Read the exact bytes of a primitive OCTET STRING into UTF-8 string storage.
+    /// @param expected Expected universal or implicit wire identifier.
+    /// @return The copied text, or no value if the tag or form does not match.
+    [[nodiscard]] auto toOctetText(Asn1Tag expected = Asn1UniversalType::OctetString) const
+        -> std::optional<text::String>;
     /// Decode a supported ASN.1 character string.
     [[nodiscard]] auto toString() const noexcept -> std::optional<text::String>;
 

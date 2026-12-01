@@ -6,6 +6,7 @@
 #include <erbsland/StdFormat.hpp>
 #include <erbsland/StringConverter.hpp>
 #include <erbsland/StringDecoder.hpp>
+#include <erbsland/StringEncoder.hpp>
 #include <erbsland/text/impl/UnsafeU8StringAccess.hpp>
 #include <erbsland/U8EncodingError.hpp>
 #include <erbsland/unittest/UnitTest.hpp>
@@ -45,6 +46,17 @@ public:
                 StringDecoder{makeBlock({0x41U, 0x00U, 0x00U, 0x00U})}.toU32String(StringEncoding::Utf32LittleEndian)}
                 .toStdU32String(),
             std::u32string{U"A"});
+    }
+
+    void testExactUtf8Bytes() {
+        auto bytes = makeBlock({0x42, 0xef, 0xbb, 0xbf, 0, 0xfe, 0xff, 0x42});
+        bytes.markAsSensitive();
+        const auto slice = bytes.slice(el::ByteIndex{1}, el::ByteCount{6});
+        const auto text = StringDecoder{slice}.decodeUtf8Bytes();
+        REQUIRE(text.isSensitive());
+        REQUIRE_FALSE(text.isEncodingValid());
+        REQUIRE_EQUAL(el::StringEncoder{text}.encode(StringEncoding::Utf8), slice);
+        REQUIRE(StringDecoder{ByteBlock{}}.decodeUtf8Bytes().isEmpty());
     }
 
     void testBomAndEncodingModes() {

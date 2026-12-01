@@ -249,6 +249,8 @@ and returns the completed data as a read-only :cpp:class:`ByteBlock <erbsland::m
 Writing overwrites at the current position or appends when the position is at the end.
 Text and formatted-integer writes prepare the complete encoded value before modifying the writer, so encoding or
 validation failures leave the written data and position unchanged.
+Call ``ByteWriter::markAsSensitive()`` to protect the writer's current allocation and subsequent writes.
+The returned block retains this flag when the output is taken.
 Text writes use ``ByteTextOptions``.
 The default is dynamic UTF-8 with an unsigned 32-bit unit count, while ``ByteTextOptions::compact()`` uses an unsigned
 variable-length count.

@@ -138,7 +138,7 @@ public:
         REQUIRE(marked.toEscaped(EscapeFormat::Json).isSensitive());
         REQUIRE(marked.toSafeString(CpCount{100U}).isSensitive());
         REQUIRE(StringFormat{"{}"_el}.build(marked).isSensitive());
-        REQUIRE_FALSE(StringEncoder{marked}.encode(StringEncoding::Utf8).isSensitive());
+        REQUIRE(StringEncoder{marked}.encode(StringEncoding::Utf8).isSensitive());
 
         auto ordinary = StringEditor{"prefix"_el};
         ordinary.append(marked);

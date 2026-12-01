@@ -127,6 +127,13 @@ Call ``isEncodingValid()`` or ``encodingValidOrThrow()`` before encoding when in
 An ordinary ``Char{0xFEFF}`` in source content is never interpreted as a signature; during transcoding it becomes a
 replacement character like other invalid content.
 
+For a protocol field whose bytes are already in UTF-8 storage order, ``StringDecoder::decodeUtf8Bytes()`` copies the
+visible bytes verbatim, including leading BOM bytes, embedded zeros, and malformed sequences.
+Call ``isEncodingValid()`` on the resulting string when the field requires valid text.
+This conversion preserves the byte block's sensitivity.
+In the other direction, ``StringEncoder::encode()`` returns a sensitive byte block for a sensitive UTF-8 string or
+editor, including when transcoding.
+
 ``StringEncoder`` accepts the read-only string and editor types for all three supported string widths.
 
 String Kind

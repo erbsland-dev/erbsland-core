@@ -3,6 +3,7 @@
 #include "StringDecoder.hpp"
 
 #include "impl/StringConversionTools.hpp"
+#include "impl/UnsafeU8StringBuffer.hpp"
 #include "u16/U16StringEditor.hpp"
 #include "u32/U32StringEditor.hpp"
 #include "u8/U8StringEditor.hpp"
@@ -16,6 +17,10 @@ StringDecoder::StringDecoder(const mem::ByteBlockEditor &data) noexcept : _data{
 }
 
 StringDecoder::StringDecoder(const mem::ByteBlock &data) noexcept : _data{data} {
+}
+
+auto StringDecoder::decodeUtf8Bytes() const -> String {
+    return impl::UnsafeU8StringBuffer{_data.span(), _data.isSensitive()}.takeString();
 }
 
 void StringDecoder::validateOrThrow(const StringEncoding encoding, const StringBomMode bomMode) const {

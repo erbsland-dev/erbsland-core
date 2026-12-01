@@ -37,7 +37,7 @@ public:
 public:
     /// Encode the source string into the requested byte encoding.
     /// Matching native representations are copied without validation.
-    /// Actual transcoding replaces malformed source sequences.
+    /// Actual transcoding replaces malformed source sequences. Sensitive source storage produces sensitive output.
     [[nodiscard]] auto encode(StringEncoding encoding, StringBomMode bomMode = StringBomMode::Automatic) const
         -> mem::ByteBlock;
     /// Calculate the exact byte length produced by `encode()` without allocating the encoded byte block.

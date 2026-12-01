@@ -28,6 +28,9 @@ public:
     StringDecoder(const mem::ByteBlock &data) noexcept; // NOLINT(*-explicit-constructor)
 
 public:
+    /// Copy the visible bytes verbatim into UTF-8 string storage, preserving sensitivity.
+    /// @return An owning string, including any BOM, embedded zeros or malformed sequences.
+    [[nodiscard]] auto decodeUtf8Bytes() const -> String;
     /// Validate that the byte data is strictly encoded text without creating a string.
     /// @param encoding The expected encoding.
     /// @param bomMode How an initial byte order mark is handled.

@@ -4,6 +4,8 @@
 
 #include "../asn1/impl/Asn1Writer.hpp"
 
+#include "../../text/String_fwd.hpp"
+
 namespace erbsland::data::ber {
 
 /// Stateful encoder for LDAP-profile BER values.
@@ -61,6 +63,11 @@ public: // primitive values
     /// @param value Value to encode.
     /// @param tag Universal or implicit wire identifier.
     void appendOctetString(mem::ConstByteSpan value, asn1::Asn1Tag tag = asn1::Asn1UniversalType::OctetString);
+
+    /// Append the exact UTF-8 storage bytes as a primitive OCTET STRING.
+    /// @param value Text to encode, including any malformed bytes. Sensitive text marks the output.
+    /// @param tag Universal or implicit wire identifier.
+    void appendOctetText(const text::String &value, asn1::Asn1Tag tag = asn1::Asn1UniversalType::OctetString);
 
 private:
     /// Require a protocol-defined tag for a schema-supplied primitive or container.

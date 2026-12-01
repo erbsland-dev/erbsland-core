@@ -272,16 +272,16 @@ private:
     static void copyBytes(mem::ByteSpan destination, std::size_t &offset, mem::ConstByteSpan source) noexcept;
     /// Directly encodes character data with a matching representation.
     template <typename T>
-    [[nodiscard]] static auto encodeRaw(std::span<const T> source, StringEncoding encoding, StringBomMode bomMode)
-        -> mem::ByteBlock;
+    [[nodiscard]] static auto encodeRaw(
+        std::span<const T> source, StringEncoding encoding, StringBomMode bomMode, bool sensitive) -> mem::ByteBlock;
     /// Directly encodes character data with a matching representation into a ring buffer.
     template <typename T>
     [[nodiscard]] static auto encodeRawTo(
         std::span<const T> source, mem::RingBuffer &buffer, StringEncoding encoding, StringBomMode bomMode)
         -> util::Result;
     /// Encodes a string using direct copying or character conversion as appropriate.
-    template <typename tData, typename tTools, typename tDataView>
-    [[nodiscard]] static auto encodeString(tDataView dataView, StringEncoding encoding, StringBomMode bomMode)
+    template <typename tData, typename tTools, typename tSource>
+    [[nodiscard]] static auto encodeString(const tSource &source, StringEncoding encoding, StringBomMode bomMode)
         -> mem::ByteBlock;
     /// Calculates an encoded string length using direct copying or character conversion as appropriate.
     template <typename tData, typename tTools, typename tDataView>

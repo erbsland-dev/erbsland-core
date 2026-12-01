@@ -11,6 +11,7 @@
 #include "../../../mem/ByteBlock.hpp"
 #include "../../../mem/ByteReader.hpp"
 #include "../../../mem/ByteWriter.hpp"
+#include "../../../mem/impl/BestGrowth.hpp"
 #include "../../../mem/impl/RingBufferWriter.hpp"
 #include "../../../mem/RingBuffer.hpp"
 #include "../../Char.hpp"
@@ -34,41 +35,22 @@ using mem::ByteReader;
 using mem::ByteWriter;
 using mem::Endianness;
 
-auto U8StringEncodingTools::encodeUtf8(const std::span<const char> data, const StringBomMode bomMode) -> ByteBlock {
-    auto writer = ByteWriter{};
-    auto u8Writer = U8Writer{writer};
-    if (StringEncoding{StringEncoding::Utf8}.writesBom(bomMode)) {
-        u8Writer.writeBom();
-    }
+void U8StringEncodingTools::encodeUtf8(ByteWriter &bytes) const {
+    auto writer = U8Writer{bytes};
     utf8::forEachDecodedCharacter<EncodingMode::Tolerant>(
-        data, [&](const Char character) -> void { u8Writer.write(character); });
-    return writer.toByteBlock();
+        _data.dataSpan(), [&](const Char character) -> void { writer.write(character); });
 }
 
-auto U8StringEncodingTools::encodeUtf16(
-    const std::span<const char> data, const StringEncoding encoding, const StringBomMode bomMode) -> ByteBlock {
-    auto writer = ByteWriter{};
-    writer.setEndianness(encoding.endianness());
-    auto u16Writer = U16Writer{writer};
-    if (encoding.writesBom(bomMode)) {
-        u16Writer.writeBom();
-    }
+void U8StringEncodingTools::encodeUtf16(ByteWriter &bytes) const {
+    auto writer = U16Writer{bytes};
     utf8::forEachDecodedCharacter<EncodingMode::Tolerant>(
-        data, [&](const Char character) -> void { u16Writer.write(character); });
-    return writer.toByteBlock();
+        _data.dataSpan(), [&](const Char character) -> void { writer.write(character); });
 }
 
-auto U8StringEncodingTools::encodeUtf32(
-    const std::span<const char> data, const StringEncoding encoding, const StringBomMode bomMode) -> ByteBlock {
-    auto writer = ByteWriter{};
-    writer.setEndianness(encoding.endianness());
-    auto u32Writer = U32Writer{writer};
-    if (encoding.writesBom(bomMode)) {
-        u32Writer.writeBom();
-    }
+void U8StringEncodingTools::encodeUtf32(ByteWriter &bytes) const {
+    auto writer = U32Writer{bytes};
     utf8::forEachDecodedCharacter<EncodingMode::Tolerant>(
-        data, [&](const Char character) -> void { u32Writer.write(character); });
-    return writer.toByteBlock();
+        _data.dataSpan(), [&](const Char character) -> void { writer.write(character); });
 }
 
 auto U8StringEncodingTools::resolveBomLayout(
@@ -192,20 +174,38 @@ auto U8StringEncodingTools::decodeUtf32(const ByteBlock &data, const DecodeLayou
     return {};
 }
 
-auto U8StringEncodingTools::encode(const StringEncoding encoding, const StringBomMode bomMode) const -> ByteBlock {
+auto U8StringEncodingTools::encode(
+    const StringEncoding encoding, const StringBomMode bomMode, const bool sensitive) const -> ByteBlock {
+    auto bytes = ByteWriter{};
+    if (sensitive) {
+        // Beyond one compact growth block, size the output first to avoid repeated copies and erasures.
+        auto capacity = ByteCount::fromSizeT(_data.dataSpan().size());
+        if (capacity > mem::impl::BestGrowth::cMaximumGrowthBlock) {
+            capacity = encodedLength(encoding, bomMode);
+        }
+        bytes.reserve(capacity);
+        bytes.markAsSensitive();
+    }
+    bytes.setEndianness(encoding.endianness());
+    if (const auto bom = encoding.bomBytes(bomMode); !bom.empty()) {
+        bytes.writeBytes(bom);
+    }
     switch (encoding.toRawValue()) {
     case StringEncoding::Utf8:
-        return encodeUtf8(_data.dataSpan(), bomMode);
+        encodeUtf8(bytes);
+        break;
     case StringEncoding::Utf16:
     case StringEncoding::Utf16LittleEndian:
     case StringEncoding::Utf16BigEndian:
-        return encodeUtf16(_data.dataSpan(), encoding, bomMode);
+        encodeUtf16(bytes);
+        break;
     case StringEncoding::Utf32:
     case StringEncoding::Utf32LittleEndian:
     case StringEncoding::Utf32BigEndian:
-        return encodeUtf32(_data.dataSpan(), encoding, bomMode);
+        encodeUtf32(bytes);
+        break;
     }
-    return {};
+    return bytes.toByteBlock();
 }
 
 auto U8StringEncodingTools::encodedLength(const StringEncoding encoding, const StringBomMode bomMode) const

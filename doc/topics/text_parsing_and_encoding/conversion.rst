@@ -107,6 +107,11 @@ instead of repeating strict validation.
 The same choice applies when decoding byte blocks with :cpp:class:`StringDecoder <erbsland::text::StringDecoder>` or
 reading text; see :doc:`/topics/stream/text_input_and_output`.
 
+When a protocol defines a field as a sequence of UTF-8 bytes, ``StringDecoder::decodeUtf8Bytes()`` preserves every byte
+in the resulting string.
+This includes a leading BOM and malformed sequences.
+The returned string inherits the byte block's sensitivity.
+
 To perform a conversion, construct a temporary converter from the source string and call one of the available ``to...``
 methods:
 

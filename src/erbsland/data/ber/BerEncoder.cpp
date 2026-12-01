@@ -3,6 +3,7 @@
 #include "BerEncoder.hpp"
 
 #include "../../err/ParameterFailure.hpp"
+#include "../../text/impl/UnsafeU8StringAccess.hpp"
 #include "../../text/Literals.hpp"
 
 namespace erbsland::data::ber {
@@ -70,6 +71,14 @@ void BerEncoder::appendNull(asn1::Asn1Tag tag) {
 void BerEncoder::appendOctetString(mem::ConstByteSpan value, asn1::Asn1Tag tag) {
     requireType(tag, Asn1UniversalType::OctetString);
     _writer.primitive(tag, value);
+}
+
+void BerEncoder::appendOctetText(const String &value, const Asn1Tag tag) {
+    requireType(tag, Asn1UniversalType::OctetString);
+    if (value.isSensitive()) {
+        markAsSensitive();
+    }
+    _writer.primitive(tag, toConstByteSpan(text::impl::UnsafeU8StringAccess{value}.dataSpan()));
 }
 
 }

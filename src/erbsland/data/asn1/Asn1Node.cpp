@@ -191,6 +191,18 @@ auto Asn1Node::toOctetString(const Asn1Tag expected) const noexcept -> std::opti
     return std::nullopt;
 }
 
+auto Asn1Node::toOctetText(const Asn1Tag expected) const -> std::optional<String> {
+    if (const auto bytes = toOctetString(expected)) {
+        auto text = StringDecoder{*bytes}.decodeUtf8Bytes();
+        // An empty content slice has no byte allocation to carry its enclosing message's mark.
+        if (bytes->isEmpty() && _encodedData.isSensitive()) {
+            text.markAsSensitive();
+        }
+        return text;
+    }
+    return std::nullopt;
+}
+
 auto Asn1Node::toBitString(const Asn1Tag expected) const noexcept -> std::optional<Asn1BitString> {
     if (!matchesPrimitive(expected, Asn1UniversalType::BitString)) {
         return std::nullopt;

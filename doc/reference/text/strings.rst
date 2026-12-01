@@ -330,7 +330,8 @@ The mark is one-way and is visible to every alias of the same allocation.
 Copies, slices, trims, escaped text, and modified results preserve it.
 Appending, inserting, replacing, and joining marked text mark the UTF-8 destination before copying the secret bytes.
 UTF-8 builders and formatters preserve marked string arguments.
-Conversions to another string width, encoded data, and standard-library strings produce ordinary unmarked results.
+``StringEncoder::encode()`` preserves the mark on the returned byte block for every target encoding.
+Conversions to another string width or to standard-library strings produce ordinary unmarked results.
 Custom formatting and diagnostic code remains responsible for any plaintext copies it creates.
 
 Marking a literal or storage-less empty string materializes shared storage.

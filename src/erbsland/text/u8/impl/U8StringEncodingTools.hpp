@@ -42,8 +42,13 @@ public:
     explicit constexpr U8StringEncodingTools(const U8StringDataView &data) noexcept : _data{data} {}
 
 public:
-    /// Encode the visible UTF-8 data into the requested byte encoding.
-    [[nodiscard]] auto encode(StringEncoding encoding, StringBomMode bomMode) const -> mem::ByteBlock;
+    /// Transcode the visible UTF-8 data with replacement for malformed input.
+    /// @param encoding The destination encoding.
+    /// @param bomMode How to write the initial byte order mark.
+    /// @param sensitive Whether to mark the output allocation before writing.
+    /// @return The encoded byte block.
+    [[nodiscard]] auto encode(StringEncoding encoding, StringBomMode bomMode, bool sensitive = false) const
+        -> mem::ByteBlock;
     /// Calculate the exact byte length produced by `encode()`.
     [[nodiscard]] auto encodedLength(StringEncoding encoding, StringBomMode bomMode) const -> unit::ByteCount;
     /// Atomically encode the visible UTF-8 data directly into a ring buffer.
@@ -57,14 +62,6 @@ public:
     static void validate(const mem::ByteBlock &data, StringEncoding encoding, StringBomMode bomMode);
 
 public: // helpers
-    /// Encode visible UTF-8 data as UTF-8 bytes.
-    [[nodiscard]] static auto encodeUtf8(std::span<const char> data, StringBomMode bomMode) -> mem::ByteBlock;
-    /// Encode visible UTF-8 data as UTF-16 bytes.
-    [[nodiscard]] static auto encodeUtf16(std::span<const char> data, StringEncoding encoding, StringBomMode bomMode)
-        -> mem::ByteBlock;
-    /// Encode visible UTF-8 data as UTF-32 bytes.
-    [[nodiscard]] static auto encodeUtf32(std::span<const char> data, StringEncoding encoding, StringBomMode bomMode)
-        -> mem::ByteBlock;
     /// Resolve the byte layout after applying BOM rules.
     [[nodiscard]] static auto resolveBomLayout(
         const mem::ByteBlock &data, StringEncoding encoding, StringBomMode bomMode) -> DecodeLayout;
@@ -80,6 +77,14 @@ public: // helpers
     /// Decode byte data as UTF-32.
     [[nodiscard]] static auto decodeUtf32(const mem::ByteBlock &data, DecodeLayout layout, EncodingMode mode)
         -> U8StringEditor;
+
+private:
+    /// Write decoded characters as UTF-8 into the prepared output.
+    void encodeUtf8(mem::ByteWriter &bytes) const;
+    /// Write decoded characters as UTF-16 in the output's configured byte order.
+    void encodeUtf16(mem::ByteWriter &bytes) const;
+    /// Write decoded characters as UTF-32 in the output's configured byte order.
+    void encodeUtf32(mem::ByteWriter &bytes) const;
 
 private:
     U8StringDataView _data;

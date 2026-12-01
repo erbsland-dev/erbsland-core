@@ -3,12 +3,14 @@
 
 #include <erbsland/ByteBlock.hpp>
 #include <erbsland/ByteReader.hpp>
+#include <erbsland/RingBuffer.hpp>
 #include <erbsland/StdFormat.hpp>
 #include <erbsland/String.hpp>
 #include <erbsland/StringConverter.hpp>
 #include <erbsland/StringDecoder.hpp>
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringEncoder.hpp>
+#include <erbsland/text/impl/UnsafeU8StringAccess.hpp>
 #include <erbsland/text/u16/impl/U16Encoding.hpp>
 #include <erbsland/text/u32/impl/U32Encoding.hpp>
 #include <erbsland/text/u8/impl/U8Encoding.hpp>
@@ -60,6 +62,27 @@ public:
         REQUIRE_EQUAL(
             StringEncoder{text}.encode(StringEncoding::Utf32BigEndian, StringBomMode::Reject).toUInt8Vector(),
             utf32Be());
+    }
+
+    void testMalformedUtf8Transcoding() {
+        const auto malformed = makeBlock({0xFFU});
+        auto text = StringDecoder{malformed}.decodeUtf8Bytes();
+        text.markAsSensitive();
+        const auto encoding = StringEncoding{StringEncoding::Utf8};
+        const auto bomMode = StringBomMode::Reject;
+
+        const auto raw = StringEncoder{text}.encode(encoding, bomMode);
+        REQUIRE(raw.isSensitive());
+        REQUIRE_EQUAL(raw, malformed);
+
+        const auto tools = el::text::impl::U8StringEncodingTools{el::text::impl::UnsafeU8StringAccess{text}.dataView()};
+        const auto transcoded = tools.encode(encoding, bomMode, true);
+        REQUIRE(transcoded.isSensitive());
+        REQUIRE_EQUAL(transcoded, makeBlock({0xEFU, 0xBFU, 0xBDU}));
+        REQUIRE_EQUAL(tools.encodedLength(encoding, bomMode), transcoded.length());
+        auto ring = el::mem::RingBuffer{transcoded.length()};
+        REQUIRE(isSuccessful(tools.encodeTo(ring, encoding, bomMode)));
+        REQUIRE_EQUAL(ring.read(ByteCount::infinite()), transcoded);
     }
 
     void testDecodeRoundTripsAllEncodings() {

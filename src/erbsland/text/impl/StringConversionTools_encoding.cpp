@@ -21,6 +21,7 @@
 #include "../u8/U8StringEditor.hpp"
 
 #include "../../mem/ByteBlock.hpp"
+#include "../../mem/ByteWriter.hpp"
 #include "../../mem/impl/UnsafeByteBlockBuffer.hpp"
 #include "../../mem/impl/UnsafeRingBufferAccess.hpp"
 #include "../../mem/RingBuffer.hpp"
@@ -76,9 +77,16 @@ void StringConversionTools::copyBytes(
 
 template <typename T>
 [[nodiscard]] auto StringConversionTools::encodeRaw(
-    const std::span<const T> source, const StringEncoding encoding, const StringBomMode bomMode) -> ByteBlock {
+    const std::span<const T> source, const StringEncoding encoding, const StringBomMode bomMode, const bool sensitive)
+    -> ByteBlock {
     const auto length = rawEncodedLength(source, encoding, bomMode);
-    auto buffer = mem::impl::UnsafeByteBlockBuffer{length};
+    if (sensitive && length.isZero()) {
+        // An empty result still needs an allocation to carry the sensitivity flag.
+        auto writer = ByteWriter{};
+        writer.markAsSensitive();
+        return writer.toByteBlock();
+    }
+    auto buffer = mem::impl::UnsafeByteBlockBuffer{length, sensitive};
     auto offset = std::size_t{0U};
     copyBytes(buffer.data(), offset, encoding.bomBytes(bomMode));
     copyBytes(buffer.data(), offset, asByteSpan(source));
@@ -116,13 +124,22 @@ template <typename T>
     return util::Result::Success;
 }
 
-template <typename tData, typename tTools, typename tDataView>
+template <typename tData, typename tTools, typename tSource>
 [[nodiscard]] auto StringConversionTools::encodeString(
-    const tDataView dataView, const StringEncoding encoding, const StringBomMode bomMode) -> ByteBlock {
-    if (isMatchingRepresentation<tData>(encoding)) {
-        return encodeRaw<tData>(dataView.dataSpan(), encoding, bomMode);
+    const tSource &source, const StringEncoding encoding, const StringBomMode bomMode) -> ByteBlock {
+    const auto dataView = source.dataView();
+    if constexpr (std::same_as<tData, char>) {
+        const auto sensitive = source.isSensitive();
+        if (isMatchingRepresentation<tData>(encoding)) {
+            return encodeRaw<tData>(dataView.dataSpan(), encoding, bomMode, sensitive);
+        }
+        return tTools{dataView}.encode(encoding, bomMode, sensitive);
+    } else {
+        if (isMatchingRepresentation<tData>(encoding)) {
+            return encodeRaw<tData>(dataView.dataSpan(), encoding, bomMode, false);
+        }
+        return tTools{dataView}.encode(encoding, bomMode);
     }
-    return tTools{dataView}.encode(encoding, bomMode);
 }
 
 template <typename tData, typename tTools, typename tDataView>
@@ -147,7 +164,7 @@ template <typename tData, typename tTools, typename tDataView>
 #define ERBSLAND_DEFINE_STRING_CONVERSION(TYPE, DATA_TYPE, TOOLS)                                                      \
     auto StringConversionTools::encode(const TYPE &str, const StringEncoding encoding, const StringBomMode bomMode)    \
         -> ByteBlock {                                                                                                 \
-        return encodeString<DATA_TYPE, TOOLS>(str.dataView(), encoding, bomMode);                                      \
+        return encodeString<DATA_TYPE, TOOLS>(str, encoding, bomMode);                                                 \
     }                                                                                                                  \
     auto StringConversionTools::encodedLength(                                                                         \
         const TYPE &str, const StringEncoding encoding, const StringBomMode bomMode) -> ByteCount {                    \

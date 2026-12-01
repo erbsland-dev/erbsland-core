@@ -114,8 +114,9 @@ source's mark.
 Pass the owning block when the operation supports it, or mark the destination before copying the bytes.
 This distinction also matters when passing data to native or third-party APIs.
 
-String conversions to another character width, encoded bytes, or standard-library strings produce ordinary unmarked
-results.
+``StringEncoder::encode()`` writes marked UTF-8 text into a sensitive byte block for every target encoding.
+To recover the exact bytes as a marked UTF-8 string, use ``StringDecoder::decodeUtf8Bytes()`` on the owning block.
+String conversions to another character width or to standard-library strings produce ordinary unmarked results.
 Similarly, a marked byte block can be converted to a byte buffer, formatted, or copied into a vector without protecting
 that separate destination.
 Custom formatters and diagnostic code are responsible for the copies they create.

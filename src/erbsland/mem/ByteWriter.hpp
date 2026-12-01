@@ -44,6 +44,8 @@ public: // accessors
     [[nodiscard]] auto position() const noexcept -> unit::ByteIndex { return _position; }
     /// Set the write position, clamped to `length()`.
     void setPosition(unit::ByteIndex position) noexcept;
+    /// Mark the current output allocation and subsequent writes as sensitive until reset or taken.
+    void markAsSensitive() noexcept;
     /// Reset the writer.
     /// This discards all written bytes and resets the write position.
     void reset() noexcept;

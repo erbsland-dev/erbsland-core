@@ -23,6 +23,8 @@ Supply an application or context-specific tag when the schema uses implicit tagg
 Integer accessors return an empty optional when the value exceeds the native type.
 BIT STRING access includes the unused-bit count.
 An empty OCTET STRING is a present value with zero bytes.
+Use ``toOctetText()`` when the schema represents text as a primitive OCTET STRING.
+It preserves malformed UTF-8 and returns an empty optional if the expected tag or form does not match.
 
 The decoder enforces the byte, depth and node budgets in ``Asn1Limits``.
 The defaults are 16 MiB, 32 levels and 8,192 nodes.

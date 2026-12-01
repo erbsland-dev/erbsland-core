@@ -9,6 +9,8 @@
 #include <erbsland/OutOfRangeFailure.hpp>
 #include <erbsland/ParameterFailure.hpp>
 #include <erbsland/ParseError.hpp>
+#include <erbsland/StringDecoder.hpp>
+#include <erbsland/StringEncoder.hpp>
 
 using namespace el::data::asn1;
 using namespace el::data::ber;
@@ -17,6 +19,30 @@ using el::data::der::DerParser;
 TESTED_TARGETS(BerParser BerEncoder)
 class BerCodecTest final : public UNITTEST_SUBCLASS(Asn1TestHelper) {
 public:
+    void testOctetText() {
+        const auto tag = Asn1Tag{Asn1TagClass::Context, 7};
+        const auto payload = bytesFromHex("efbbbf00c3a9ff");
+        auto input = el::StringDecoder{payload}.decodeUtf8Bytes();
+        input.markAsSensitive();
+        auto encoder = BerEncoder{};
+        encoder.appendOctetText(input, tag);
+        REQUIRE_EQUAL(encoder.encoded(), bytesFromHex("8707efbbbf00c3a9ff"));
+        REQUIRE(encoder.encoded().isSensitive());
+        const auto node = BerParser::parseOrThrow(encoder.encoded());
+        REQUIRE_FALSE(node.toOctetText().has_value());
+        const auto copy = node.toOctetText(tag).value();
+        REQUIRE(copy.isSensitive());
+        REQUIRE_EQUAL(el::StringEncoder{copy}.encode(el::StringEncoding::Utf8), payload);
+        REQUIRE_FALSE(Asn1Node{}.toOctetText().has_value());
+        REQUIRE_FALSE(BerParser::parseOrThrow(bytesFromHex("a700")).toOctetText(tag).has_value());
+        auto empty = BerEncoder{};
+        empty.markAsSensitive();
+        empty.appendOctetText({});
+        const auto emptyText = BerParser::parseOrThrow(empty.encoded()).toOctetText().value();
+        REQUIRE(emptyText.isEmpty());
+        REQUIRE(emptyText.isSensitive());
+    }
+
     void testUnbind() {
         using namespace el::data;
         const auto fixture = bytesFromHex("30050201014200");

@@ -15,7 +15,10 @@ Introduction
 ``BerParser`` and ``BerEncoder`` implement the wire types used in LDAP messages.
 They support signed INTEGER, ENUMERATED, BOOLEAN, NULL, primitive OCTET STRING, SEQUENCE, SET OF, and implicit or
 constructed application and context-specific tags.
-Binary attribute and control values retain their original octets.
+Use ``appendOctetText()`` for a Core string and ``toOctetText()`` to read it back.
+Both preserve the exact UTF-8 storage bytes, including embedded zeros and leading BOM bytes.
+Writing sensitive text marks the encoded message as sensitive.
+For a binary attribute or control, use ``appendOctetString()`` and ``toOctetString()``.
 
 Lengths must be definite.
 The decoder accepts long-form lengths with leading zeros or values below 128. The encoder writes the shortest definite

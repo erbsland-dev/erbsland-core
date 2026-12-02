@@ -53,6 +53,10 @@ target_sources(erbsland-core PRIVATE
         System.hpp
         SystemInfo.cpp
         SystemInfo.hpp
+        SystemPathLocation.hpp
+        SystemPaths.cpp
+        SystemPaths.hpp
+        SystemPaths_queries.cpp
         UserId.hpp
         UserLookup.cpp
         UserLookup.hpp

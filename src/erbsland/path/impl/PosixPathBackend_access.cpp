@@ -17,7 +17,6 @@
 #include "../../stream/impl/InputStreamFactory.hpp"
 #include "../../stream/impl/NativeOutputStream.hpp"
 #include "../../stream/impl/PosixNativeStream.hpp"
-#include "../../system/EnvironmentVariables.hpp"
 #include "../../system/GroupId.hpp"
 #include "../../system/UserId.hpp"
 #include "../../text/impl/PlatformU8StringAccess.hpp"

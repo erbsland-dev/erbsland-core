@@ -230,9 +230,8 @@ auto HttpServerConnection::acceptsContentType(const HttpRouteHandler &handler) c
         }
     }
     if (explicitPatterns.has_value()) {
-        return std::ranges::any_of(*explicitPatterns, [&mediaType](const String &pattern) -> bool {
-            return matchesContentTypePattern(pattern, mediaType);
-        });
+        return explicitPatterns->anyOf(
+            [&mediaType](const String &pattern) -> bool { return matchesContentTypePattern(pattern, mediaType); });
     }
     if (handler.kind() == HttpRouteHandler::Kind::Bytes) {
         return true;

@@ -217,6 +217,8 @@ Included Symbols             :
     * "SubprocessOutputMode"
     * "SubprocessPtr"
     * "System"
+    * "SystemPathLocation"
+    * "SystemPaths"
     * "UserId"
     * "UserLookup"
     * "UserLookupPtr"

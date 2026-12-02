@@ -29,14 +29,14 @@ auto Registry::normalizeProviderName(const String &name, const String &kind) -> 
 
 void Registry::verifySourceName(const String &name, const StringList &pending) const {
     if (std::ranges::any_of(_sources, [&](const SourceEntry &entry) -> bool { return entry.name == name; }) ||
-        std::ranges::find(pending, name) != pending.end()) {
+        pending.contains(name)) {
         throw LogicFailure{StringFormat{"Placeholder source name is already registered: {}"_el}.build(name)};
     }
 }
 
 void Registry::verifyFilterName(const String &name, const StringList &pending) const {
     if (std::ranges::any_of(_filters, [&](const FilterEntry &entry) -> bool { return entry.name == name; }) ||
-        std::ranges::find(pending, name) != pending.end()) {
+        pending.contains(name)) {
         throw LogicFailure{StringFormat{"Placeholder filter name is already registered: {}"_el}.build(name)};
     }
 }

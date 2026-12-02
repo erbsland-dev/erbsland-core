@@ -4,6 +4,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 add_subdirectory(environment)
+add_subdirectory(paths)
 add_subdirectory(service)
 add_subdirectory(signal)
 add_subdirectory(subprocess)
@@ -35,6 +36,7 @@ if (WIN32)
             WindowsErrorContext.hpp
             WindowsSystemInfoBackend.cpp
             WindowsSystemInfoBackend.hpp
+            WindowsSystemLibrary.hpp
             WindowsUserLookupBackend.cpp
             WindowsUserLookupBackend.hpp
     )

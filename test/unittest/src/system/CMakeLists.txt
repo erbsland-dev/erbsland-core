@@ -11,6 +11,7 @@ target_sources(erbsland-core-unittest PRIVATE
         SubprocessFailureTest.cpp
         SubprocessOutputTest.cpp
         SystemInfoTest.cpp
+        SystemPathsTest.cpp
         UserLookupTest.cpp
 )
 
@@ -19,3 +20,9 @@ if(UNIX)
             PosixUserLookupTest.cpp
     )
 endif()
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(erbsland-core-unittest PRIVATE
+            LinuxSystemPathsTest.cpp
+    )
+endif ()

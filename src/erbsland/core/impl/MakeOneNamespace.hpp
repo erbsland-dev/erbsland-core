@@ -36,10 +36,12 @@ class PlatformErrorCategory;
 class SubprocessEventEditor;
 class SubprocessExitStatus;
 class System;
+class SystemPaths;
 class UserId;
 class UserName;
 enum class EnvironmentInherit : uint8_t;
 enum class SubprocessOutputMode : std::uint8_t;
+enum class SystemPathLocation : uint8_t;
 
 }
 
@@ -93,6 +95,8 @@ using ::erbsland::system::SubprocessOptions;
 using ::erbsland::system::SubprocessOutputMode;
 using ::erbsland::system::SubprocessPtr;
 using ::erbsland::system::System;
+using ::erbsland::system::SystemPathLocation;
+using ::erbsland::system::SystemPaths;
 using ::erbsland::system::UserId;
 using ::erbsland::system::UserLookup;
 using ::erbsland::system::UserLookupPtr;

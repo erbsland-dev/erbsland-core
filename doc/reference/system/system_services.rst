@@ -9,6 +9,7 @@
     single: CPU Architecture
     single: Process Information
     single: Process Identifiers
+    single: System Paths
     single: Environment Variables
     single: User Lookup
     single: Subprocesses
@@ -39,6 +40,71 @@ The count is not a promise of dedicated cores or a representation of a container
 ``OperatingSystem`` and ``CpuArchitecture`` are comparable smart-enum values with stable lowercase ``toString()``
 representations.
 Unsupported values use ``Unknown``.
+
+System Paths
+============
+
+Use ``SystemPaths`` to choose a destination before a file exists, search for an existing regular file, or inspect all
+candidate paths.
+The default constructor captures the application name and author from the current application execution context.
+A constructor taking an application name and optional author binds an explicit identity.
+
+.. code-block:: cpp
+
+    const auto paths = el::SystemPaths{"Example"_el, "Erbsland"_el};
+    const auto candidates = paths.configurationFiles("profiles/default.elcl"_el);
+    const auto existing = paths.findFile(el::SystemPathLocation::Configuration, "profiles/default.elcl"_el);
+    const auto destination = paths.writableFileOrThrow(el::SystemPathLocation::Configuration, "profiles/default.elcl"_el);
+
+Directory and candidate queries return recommendations even before the destination exists.
+The caller creates the parent directories and writes the file.
+Every nonempty candidate list starts with the per-user destination.
+Additional entries are ordered, deduplicated locations for lookup.
+``findFile()`` checks candidates in that order and follows symbolic links to regular files, returning the original
+candidate path.
+The search continues past an inaccessible candidate.
+If no match exists, ``findFileOrThrow()`` reports the first inspection error, or raises ``NotFoundError`` after a clean
+miss.
+
+In the following layouts, ``A`` is ``author/application`` when an author is supplied and ``application`` otherwise.
+
+.. list-table::
+    :header-rows: 1
+
+    * - Location
+      - Linux
+      - macOS
+      - Windows
+    * - Configuration
+      - XDG config home and config search directories, each with ``A``
+      - User and local ``Application Support/A/Config``
+      - ``RoamingAppData/A``, then ``ProgramData/A/Config``
+    * - Data
+      - XDG data home and data search directories, each with ``A``
+      - User and local ``Application Support/A``
+      - ``LocalAppData/A``, then ``ProgramData/A``
+    * - Cache
+      - XDG cache home with ``A``
+      - User ``Caches/A``
+      - ``LocalAppData/A/Cache``
+    * - State
+      - XDG state home with ``A``
+      - User ``Application Support/A/State``
+      - ``LocalAppData/A/State``
+
+The four storage locations require an application name.
+Both ordinary and throwing queries raise ``LogicFailure`` if the name is missing.
+``baseDirectories()`` returns the absolute OS roots independently of that identity.
+Desktop, Documents, Downloads, Home, and Temporary are personal locations and use their native directory directly.
+Linux honors ``user-dirs.dirs``, including localized directories and entries pointing to home.
+Missing entries use the Desktop directory under the XDG user's home for Desktop, and the XDG user's home itself for
+Documents and Downloads.
+
+Pass a nonempty filename or nested relative path as a ``String`` or ``Path``.
+Both query forms raise ``ParameterFailure`` for invalid arguments, including rooted paths, parent traversal, and
+filenames reserved by the native platform.
+For a runtime lookup failure, ordinary queries return an empty path or list.
+Their ``OrThrow`` counterparts preserve the filesystem or platform diagnostic.
 
 Process Information
 ===================
@@ -419,6 +485,9 @@ Interface
 .. doxygenfunction:: erbsland::system::info::cpuArchitecture() noexcept -> CpuArchitecture
 
 .. doxygenfunction:: erbsland::system::info::logicalCpuCount() noexcept -> std::uint32_t
+.. doxygenenum:: erbsland::system::SystemPathLocation
+.. doxygenclass:: erbsland::system::SystemPaths
+    :members:
 .. doxygenclass:: erbsland::system::UserId
     :members:
 .. doxygenclass:: erbsland::system::UserLookup

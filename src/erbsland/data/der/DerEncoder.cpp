@@ -11,8 +11,6 @@
 #include "../../text/Literals.hpp"
 #include "../../time/Timestamp.hpp"
 
-#include <algorithm>
-
 namespace erbsland::data::der {
 
 using namespace asn1;
@@ -55,11 +53,10 @@ void DerEncoder::appendEncoded(const ByteBlock &bytes) {
 }
 
 void DerEncoder::appendSetOf(util::List<ByteBlock> children) {
-    auto values = children.toStdVector();
-    std::sort(values.begin(), values.end());
+    children.sort();
     const auto scope = beginSetOf();
     try {
-        for (const auto &child : values) {
+        for (const auto &child : children) {
             appendEncoded(child);
         }
     } catch (...) {

@@ -100,7 +100,7 @@ Reason                       :
     "Profiling workloads keep each scenario, measurement loop, and result output together for review."
 
 ---*[ Anti Patterns . Exception ]*------------------------------------------------------------------------------------
-Path                         : "**/*Windows*"
+Path                         : "**/*Windows*", "**/*Posix*", "**/*Macos*"
 Rules                        :
     * "implementation_in_wrong_unit"
     * "regular_string_literal"
@@ -111,20 +111,6 @@ Reason                       : """
     - Calls to native narrow-character interfaces require C string arguments rather than Core string objects.
     - Native adapter types and platform-neutral factories share the Windows integration units.
     - The factories retain their owning domain namespace even when the implementation lives in its impl directory.
-    """
-
----*[ Anti Patterns . Exception ]*------------------------------------------------------------------------------------
-Path                         : "**/*Posix*"
-Rules                        :
-    * "implementation_in_wrong_unit"
-    * "regular_string_literal"
-    * "namespace_in_wrong_unit"
-    * "multiple_namespaces"
-Reason                       : """
-    Platform-neutral factories must select their POSIX implementations in the native integration units.
-    Calls to POSIX interfaces require narrow C string arguments rather than Core string objects.
-    Native adapter types and platform-neutral factories share the POSIX integration units.
-    The factories retain their owning domain namespace even when the implementation lives in its impl directory.
     """
 
 ---*[ Anti Patterns . Exception ]*------------------------------------------------------------------------------------
@@ -225,7 +211,6 @@ Path                         : "src/erbsland/text/u*/U*", "src/erbsland/text/u*/
 Rules                        : "regular_string_literal"
 Reason                       :
     "Low-level text error paths pass narrow messages to avoid depending on the String layer they implement."
-
 
 ---*[ Anti Patterns . Exception ]*------------------------------------------------------------------------------------
 Path                         : "test/unittest/src/text/FormatAsTest.cpp"

@@ -17,8 +17,8 @@
 #include "../../stream/impl/InputStreamFactory.hpp"
 #include "../../stream/impl/NativeOutputStream.hpp"
 #include "../../stream/impl/PosixNativeStream.hpp"
-#include "../../system/EnvironmentVariables.hpp"
 #include "../../system/GroupId.hpp"
+#include "../../system/impl/environment/EnvironmentVariableBackend.hpp"
 #include "../../system/UserId.hpp"
 #include "../../text/impl/PlatformU8StringAccess.hpp"
 #include "../../text/impl/UnsafeU8StringBuffer.hpp"
@@ -114,7 +114,7 @@ auto PosixPathBackend::userHomeDirectoryOrThrow() const -> Path {
 }
 
 auto PosixPathBackend::systemTempDirectoryOrThrow() const -> Path {
-    if (const auto environmentPath = system::EnvironmentVariables{}.get("TMPDIR"_el);
+    if (const auto environmentPath = system::impl::createEnvironmentVariableBackend()->get("TMPDIR"_el);
         environmentPath.has_value() && !environmentPath->isEmpty()) {
         const auto path = Path::fromPosix(*environmentPath);
         if (!path.isEmpty()) {

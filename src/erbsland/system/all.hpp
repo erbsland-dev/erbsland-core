@@ -28,6 +28,8 @@
 #include "SubprocessOutputMode.hpp"
 #include "System.hpp"
 #include "SystemInfo.hpp"
+#include "SystemPathLocation.hpp"
+#include "SystemPaths.hpp"
 #include "UserId.hpp"
 #include "UserLookup.hpp"
 #include "UserName.hpp"

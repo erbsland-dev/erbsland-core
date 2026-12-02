@@ -27,7 +27,6 @@
 #include "../../../source/Connection.hpp"
 #include "../../../source/NetworkErrorContext.hpp"
 
-#include <algorithm>
 #include <utility>
 
 namespace erbsland::network::impl {
@@ -141,7 +140,7 @@ void HttpStaticContentOperation::buildCandidates(const std::vector<HttpStaticCon
         if (trailingSlash && !suffix.isEmpty() && suffix.last().isEmpty()) {
             suffix.removeLast();
         }
-        if (std::ranges::any_of(suffix, [](const String &segment) -> bool { return !isSafeSegment(segment); })) {
+        if (suffix.anyOf([](const String &segment) -> bool { return !isSafeSegment(segment); })) {
             continue;
         }
         if (trailingSlash) {

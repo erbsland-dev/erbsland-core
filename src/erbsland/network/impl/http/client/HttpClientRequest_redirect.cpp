@@ -76,7 +76,7 @@ auto HttpClientRequest::handleRedirect(const Http1DecodeEvent &event, const bool
         constraint = HttpClientRedirectConstraint::InvalidTarget;
     } else if (_redirectCount >= _redirectOptions.maximumRedirects()) {
         constraint = HttpClientRedirectConstraint::RedirectLimit;
-    } else if (std::ranges::find(_redirectHistory, canonical) != _redirectHistory.end()) {
+    } else if (_redirectHistory.contains(canonical)) {
         constraint = HttpClientRedirectConstraint::Loop;
     } else if (
         _effectiveUrl.scheme() == UrlScheme::Https && target.scheme() == UrlScheme::Http &&

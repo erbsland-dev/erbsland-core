@@ -19,6 +19,7 @@
 #include "../../stream/impl/WindowsNativeStream.hpp"
 #include "../../system/GroupId.hpp"
 #include "../../system/impl/WindowsErrorContext.hpp"
+#include "../../system/impl/WindowsSystemLibrary.hpp"
 #include "../../system/UserId.hpp"
 #include "../../text/impl/PlatformU16StringAccess.hpp"
 #include "../../text/impl/UnsafeU16StringBuffer.hpp"
@@ -70,6 +71,14 @@ auto WindowsPathBackend::currentDirectoryOrThrow() const -> Path {
 }
 
 auto WindowsPathBackend::userHomeDirectoryOrThrow() const -> Path {
+    static const auto profileDirectory = [] {
+        try {
+            static const auto library = system::impl::WindowsSystemLibrary{L"userenv.dll"};
+            return library.function<decltype(&GetUserProfileDirectoryW)>("GetUserProfileDirectoryW");
+        } catch (const system::PlatformError &error) {
+            throw PathError{PathErrorContext{"User profile API is unavailable"_el}.setPlatformContext(error.context())};
+        }
+    }();
     auto token = HANDLE{};
     if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token) == 0) {
         throwSystemError(
@@ -81,7 +90,7 @@ auto WindowsPathBackend::userHomeDirectoryOrThrow() const -> Path {
     const auto closeToken = std::unique_ptr<void, decltype(&CloseHandle)>{token, &CloseHandle};
 
     auto length = DWORD{0};
-    const auto lengthQuerySucceeded = GetUserProfileDirectoryW(token, nullptr, &length) != 0;
+    const auto lengthQuerySucceeded = profileDirectory(token, nullptr, &length) != 0;
     const auto lengthError = lengthQuerySucceeded ? DWORD{ERROR_SUCCESS} : GetLastError();
     if (lengthQuerySucceeded || length == 0U || lengthError != ERROR_INSUFFICIENT_BUFFER) {
         throwSystemError(
@@ -91,7 +100,7 @@ auto WindowsPathBackend::userHomeDirectoryOrThrow() const -> Path {
             lengthError);
     }
     auto buffer = UnsafeU16StringBuffer{static_cast<std::size_t>(length)};
-    if (GetUserProfileDirectoryW(token, buffer.dataAsWide(), &length) == 0 || length <= 1U) {
+    if (profileDirectory(token, buffer.dataAsWide(), &length) == 0 || length <= 1U) {
         throwSystemError(
             "User home directory is unavailable"_el,
             "The operating system could not determine the current user's profile directory."_el,

@@ -106,9 +106,9 @@ auto TimeZoneRenderer::zoneContinuations(
         const auto &entry = zone.entries[index];
         auto ruleOrOffset = 0;
         if (TimeZoneModel::hasRuleSet(entry)) {
-            const auto it = std::find(ruleNames.begin(), ruleNames.end(), entry.ruleName);
-            ruleOrOffset =
-                0x10000 + static_cast<int>(it - ruleNames.begin()) + static_cast<int>(data.packedOffsets[index] << 4U);
+            const auto ruleIndex = ruleNames.findFirst(entry.ruleName);
+            const auto position = ruleIndex.isNoIndex() ? ruleNames.count().toSizeT() : ruleIndex.toSizeT();
+            ruleOrOffset = 0x10000 + static_cast<int>(position) + static_cast<int>(data.packedOffsets[index] << 4U);
         } else {
             ruleOrOffset = TimeZoneModel::fixedRuleOffset(entry);
         }

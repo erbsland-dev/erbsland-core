@@ -1473,6 +1473,10 @@ system/System.hpp;System.hpp
 system/System.hpp;system/System.hpp
 system/SystemInfo.hpp;system/SystemInfo.hpp
 system/SystemInfo.hpp;SystemInfo.hpp
+system/SystemPathLocation.hpp;SystemPathLocation.hpp
+system/SystemPathLocation.hpp;system/SystemPathLocation.hpp
+system/SystemPaths.hpp;SystemPaths.hpp
+system/SystemPaths.hpp;system/SystemPaths.hpp
 system/UserId.hpp;UserId.hpp
 system/UserId.hpp;system/UserId.hpp
 system/UserLookup.hpp;UserLookup.hpp

@@ -18,8 +18,6 @@
 #include "../../StringFormat.hpp"
 #include "../../StringList.hpp"
 
-#include <algorithm>
-
 namespace erbsland::text::render::impl {
 
 using namespace err;
@@ -276,7 +274,7 @@ auto Environment::compiledLayout(const String &layout, StringList &stack, String
             "A compiled layout graph exceeded the configured static dependency depth."_el,
             layout);
     }
-    if (std::ranges::find(stack, layout) != stack.end()) {
+    if (stack.contains(layout)) {
         throw error(
             RenderErrorCategory::Syntax,
             "Layout dependency cycle"_el,

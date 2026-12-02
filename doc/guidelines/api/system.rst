@@ -26,6 +26,7 @@ Primary Types
     EnvironmentChanges // deferred inheritance, variable changes, and PATH edits
     ProcessId // opaque process identifier created only by system APIs
     ProcessInfo // eager portable process snapshot
+    SystemPaths // application storage and personal directory lookup
     System // event-loop frontend for system event sources
     Subprocess, SubprocessPtr // shared owner and controller for one child process
     DetachedSubprocess, DetachedSubprocessPtr // independent launch identifier
@@ -38,6 +39,7 @@ Secondary Types
 
 .. code-block:: text
 
+    SystemPathLocation // purpose of a native directory
     PlatformError // recoverable native operating-system error
     PlatformFailure // fatal native infrastructure failure, derived from LogicFailure
     PlatformErrorContext // portable structured native failure context
@@ -69,6 +71,20 @@ Environment Variable Patterns
     o.setOrThrow(name, value) // set or throw on failure
     o.remove(name) -> bool // idempotently remove without throwing
     o.removeOrThrow(name) // idempotently remove or throw on failure
+
+System Path Patterns
+====================
+
+.. code-block:: text
+
+    T([applicationName[, authorName]]) // snapshot the current application identity or bind an explicit one
+    o.baseDirectories(location) -> PathList // ordered native roots
+    o.directories(location) -> PathList // roots with the applicable application layout
+    o.fileCandidates(location, relativeFile) -> PathList // ordered candidate names before existence checks
+    o.writableDirectory(location)/writableFile(location, relativeFile) -> Path // recommended user destination
+    o.findFile(location, relativeFile) -> Path // first existing regular file
+    o.❮storage❯Directories()/❮storage❯Files(relativeFile) -> PathList // configuration, data, cache, or state
+    o.❮query❯OrThrow(...) // preserve the lookup diagnostic
 
 PATH Access Patterns
 ====================

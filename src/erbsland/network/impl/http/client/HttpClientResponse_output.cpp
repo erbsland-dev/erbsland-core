@@ -43,7 +43,6 @@
 #include "../../../source/NetworkErrorPhase.hpp"
 #include "../../../source/NetworkErrorReason.hpp"
 
-#include <algorithm>
 #include <ranges>
 #include <utility>
 
@@ -284,9 +283,8 @@ auto HttpClientResponse::acceptsContentType(const HttpClientResponseHandler &han
         }
     }
     if (patterns.has_value()) {
-        return std::ranges::any_of(*patterns, [&mediaType](const String &pattern) -> bool {
-            return matchesContentTypePattern(pattern, mediaType);
-        });
+        return patterns->anyOf(
+            [&mediaType](const String &pattern) -> bool { return matchesContentTypePattern(pattern, mediaType); });
     }
     if (handler.kind() == HttpClientResponseHandler::Kind::Text) {
         return mediaType.type() == "text"_el;

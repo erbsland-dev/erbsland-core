@@ -8,7 +8,7 @@
 #include "../../err/ParameterFailure.hpp"
 #include "../../text/StringTransformations.hpp"
 
-#include <algorithm>
+#include <utility>
 
 namespace erbsland::conf::syntax {
 
@@ -33,7 +33,7 @@ auto FormatStyle::setAbbreviations(StringList value) -> FormatStyle & {
             throw err::ParameterFailure{"Abbreviations must be single regular words."_el, "value"_el};
         }
         const auto upper = toAsciiUppercase(word);
-        if (std::ranges::find(normalized, upper) == normalized.end()) {
+        if (!normalized.contains(upper)) {
             normalized.append(upper);
         }
     }

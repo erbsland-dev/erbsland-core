@@ -174,7 +174,7 @@ auto OptionHelpSearch::partialMatches(const String &name) const -> std::vector<O
         return result;
     }
     for (const auto &target : _targets) {
-        if (std::ranges::any_of(target.names, [&canonical](const String &alias) -> bool {
+        if (target.names.anyOf([&canonical](const String &alias) -> bool {
                 return !Option::isValidShortName(alias) && alias.startsWith(canonical);
             })) {
             result.emplace_back(target);

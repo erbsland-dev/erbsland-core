@@ -37,11 +37,8 @@ auto StringList<tString>::compare(const StringList &other, const CharCompareFn c
 
 template <typename tString>
 auto StringList<tString>::sort(const CharCompareFn compareFn) -> StringList & {
-    auto &data = this->mutableRaw();
-    std::sort(data.begin(), data.end(), [compareFn](const Element &left, const Element &right) -> bool {
-        return left.compare(right, compareFn) < 0;
-    });
-    return *this;
+    return Base::sort(
+        [compareFn](const Element &left, const Element &right) -> bool { return left.compare(right, compareFn) < 0; });
 }
 
 template <typename tString>

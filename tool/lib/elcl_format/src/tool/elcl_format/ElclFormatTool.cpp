@@ -11,6 +11,7 @@
 #include <erbsland/conf/syntax/Formatter.hpp>
 #include <erbsland/conf/syntax/Parser.hpp>
 #include <erbsland/Diagnostic.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/OptionError.hpp>
 #include <erbsland/OptionFlag.hpp>
 #include <erbsland/PathContent.hpp>
@@ -190,7 +191,7 @@ void ElclFormatTool::execute() {
         try {
             formatFile(_files[i], configurations.get(selected.getRef(el::ItemIndex::fromSizeT(i))).value());
         } catch (const el::RuntimeError &error) {
-            report(_files[i], error.diagnostic()->toString());
+            report(_files[i], error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()));
         }
     }
     if (_failed) {

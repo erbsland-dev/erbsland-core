@@ -110,8 +110,9 @@ throwing accessor or validation rule.
 If a source file has become unavailable or is unsuitable for a small diagnostic read, the error keeps its location but
 omits the excerpt; failure to obtain an excerpt never replaces the original configuration error.
 
-Validation rules marked ``is_secret`` deliberately suppress source excerpts for errors associated with that value.
-The path, line, and column remain available, but the diagnostic does not reproduce the secret source text.
+Interactive diagnostics show available source lines as written, including fields marked ``is_secret``.
+Redirected diagnostics retain the location and omit the excerpt.
+See :ref:`diagnostic-source-excerpts` for the destination policy.
 
 Choose the Document Lifetime
 ============================

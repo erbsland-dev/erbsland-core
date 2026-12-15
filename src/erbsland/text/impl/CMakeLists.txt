@@ -70,6 +70,7 @@ target_sources(erbsland-core PRIVATE
         PlatformU8StringAccess.hpp
         PlatformU8StringAccess_fwd.hpp
         RepeatCount.hpp
+        SensitiveMask.hpp
         StaticStringPatternData.hpp
         StaticStringPatternData.tpp
         StringAppendTools.cpp

@@ -5,14 +5,14 @@
 #include <erbsland/ApplicationError.hpp>
 #include <erbsland/cterm/TerminalEmulation.hpp>
 #include <erbsland/EnvironmentVariables.hpp>
+#include <erbsland/OptionError.hpp>
+#include <erbsland/OptionManager.hpp>
 #include <erbsland/PathInfo.hpp>
 #include <erbsland/PathOperations.hpp>
 #include <erbsland/re/Match.hpp>
 #include <erbsland/RegEx.hpp>
-#include <erbsland/StringEditor.hpp>
 #include <erbsland/StringJoins.hpp>
 #include <erbsland/TempDirectory.hpp>
-#include <erbsland/U8StringConstIterator.hpp>
 #include <tool/cleanup/CleanupText.hpp>
 
 #include <algorithm>
@@ -27,46 +27,11 @@ DemoExecutor::DemoExecutor(
 }
 
 auto DemoExecutor::arguments(const el::String &command) -> el::StringList {
-    auto result = el::StringList{};
-    auto token = el::StringEditor{};
-    auto quote = el::Char{};
-    auto escaped = false;
-    auto present = false;
-    for (const auto character : command) {
-        if (escaped) {
-            token.append(character);
-            escaped = false;
-            present = true;
-        } else if (character == U'\\' && quote != U'\'') {
-            escaped = true;
-            present = true;
-        } else if (quote != U'\0') {
-            if (character == quote) {
-                quote = el::Char{};
-            } else {
-                token.append(character);
-            }
-        } else if (character == U'"' || character == U'\'') {
-            quote = character;
-            present = true;
-        } else if (character.isAsciiWhitespace()) {
-            if (present) {
-                result.append(token);
-                token.clear();
-                present = false;
-            }
-        } else {
-            token.append(character);
-            present = true;
-        }
-    }
-    if (escaped || quote != U'\0') {
+    try {
+        return el::OptionManager::tokenize(command, el::OptionParserFlag::BackslashEscapes);
+    } catch (const el::OptionError &) {
         throwError("Unclosed quoting in demo arguments."_el);
     }
-    if (present) {
-        result.append(token);
-    }
-    return result;
 }
 
 auto DemoExecutor::resolveFiles(const el::Path &document, const el::String &value) const -> el::StringMap<el::Path> {

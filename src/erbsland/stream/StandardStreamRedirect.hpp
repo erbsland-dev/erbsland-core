@@ -6,6 +6,7 @@
 #include "TextOutputStream.hpp"
 
 #include "impl/StandardStreamRedirectData_fwd.hpp"
+#include "impl/StandardStreamRegistry_fwd.hpp"
 
 #include <memory>
 
@@ -37,6 +38,7 @@ public:
     void reset() noexcept;
 
 private:
+    friend class impl::StandardStreamRegistry;
     friend auto redirectStdIn(TextInputStreamPtr input) -> StandardStreamRedirect;
     friend auto redirectStdOut(TextOutputStreamPtr output) -> StandardStreamRedirect;
     friend auto redirectStdErr(TextOutputStreamPtr error) -> StandardStreamRedirect;

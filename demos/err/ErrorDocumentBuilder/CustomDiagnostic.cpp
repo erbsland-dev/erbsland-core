@@ -2,14 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <DemoCommon.hpp>
+#include <erbsland/Application.hpp>
 #include <erbsland/Diagnostic.hpp>
-#include <erbsland/DiagnosticHelper.hpp>
 #include <erbsland/ErrorDocumentBuilder.hpp>
 #include <erbsland/EscapeFormat.hpp>
 #include <erbsland/RuntimeError.hpp>
-#include <erbsland/StandardStreams.hpp>
 #include <erbsland/String.hpp>
-#include <erbsland/TextDocument.hpp>
 
 namespace demo {
 
@@ -22,14 +20,15 @@ public:
 
 public: // implement Diagnostic
     [[nodiscard]] auto sourcePath() const noexcept -> el::String override { return _sourcePath; }
-    [[nodiscard]] auto toTextDocument() const -> el::TextDocument override {
-        auto builder = el::ErrorDocumentBuilder{_problem, {}};
+
+protected: // implement Diagnostic
+    void buildDocument(el::ErrorDocumentBuilder &builder) const override {
+        builder.addTitle(_problem);
         builder.addSource({}, _sourcePath, {});
         builder.addSection("Instrument"_el);
         auto paragraph = builder.root()->addParagraph();
         paragraph->addText("Subject: "_el);
         paragraph->addEscapedText(_instrument, el::EscapeFormat::Display);
-        return builder.takeDocument();
     }
 
 private:
@@ -59,8 +58,7 @@ private:
 void customDiagnostic() {
     const auto error =
         InstrumentError{"箏\x1b[31m"_el, "The instrument could not be prepared."_el, "舞台/春/箏.music"_el};
-    auto document = el::DiagnosticHelper{error}.toDocument();
-    el::io::printLine(document.toString());
+    el::application().reportError(error);
 }
 
 }

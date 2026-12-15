@@ -26,7 +26,7 @@ void CharsConstraint::validateText(const ValidationContext &context, const Strin
         const auto inRanges = _charSet.contains(character);
         const auto isInvalid = isNegated() ? inRanges : !inRanges;
         if (isInvalid) {
-            if (context.rule != nullptr && context.rule->isSecret()) {
+            if (value.isSensitive() || (context.rule != nullptr && context.rule->isSecret())) {
                 throwValidationError(
                     StringFormat{"The text contains a forbidden character at position {} in a secret value"_el}.build(
                         index));
@@ -52,7 +52,7 @@ auto CharsConstraint::parseTextRanges(const StringList &texts) -> CharSet {
         if (cps.size() >= 2 && cps.front() == U'(' && cps.back() == U')') {
             parseParenRange(cps, text, result);
         } else if (cps.size() >= 2 && cps.front() == U'[' && cps.back() == U']') {
-            parseBracketList(cps, result);
+            parseBracketList(cps, text.isSensitive(), result);
         } else if (!tryAppendNamedRange(text, namedRanges(), result)) {
             throwValidationError(StringFormat{"Unknown named character range: \"{:/display}\""_el}.build(text));
         }
@@ -81,6 +81,9 @@ void CharsConstraint::parseParenRange(const std::vector<Char> &cps, const String
     const Char start = cps[1];
     const Char end = cps[3];
     if (!(start < end)) {
+        if (rawText.isSensitive()) {
+            throwValidationError("Invalid character range: start must be lower than end"_el);
+        }
         throwValidationError(
             StringFormat{"Invalid character range: start (U+{:04X}) must be lower than end (U+{:04X})"_el}.build(
                 static_cast<unsigned>(start.toRawValue()), static_cast<unsigned>(end.toRawValue())));
@@ -88,11 +91,14 @@ void CharsConstraint::parseParenRange(const std::vector<Char> &cps, const String
     out.add(CharRange{start, end});
 }
 
-void CharsConstraint::parseBracketList(const std::vector<Char> &cps, CharSet &out) {
+void CharsConstraint::parseBracketList(const std::vector<Char> &cps, const bool isSensitive, CharSet &out) {
     std::vector<Char> seen;
     for (std::size_t i = 1; i + 1 < cps.size(); ++i) {
         const Char c = cps[i];
         if (std::ranges::find(seen, c) != seen.end()) {
+            if (isSensitive) {
+                throwValidationError("The character list contains a duplicate character"_el);
+            }
             throwValidationError(
                 StringFormat{"The character list contains a duplicate character: '{:/display}'"_el}.build(
                     String::fromCharacter(c)));

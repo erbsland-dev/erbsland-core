@@ -13,16 +13,19 @@
 #include "../FrameBorderElement.hpp"
 #include "../Input.hpp"
 #include "../ReadableBuffer.hpp"
+#include "../ReadLineEventEditor.hpp"
 #include "../ReadLineOptions.hpp"
 #include "../ReadLineStatus.hpp"
 #include "../Terminal_fwd.hpp"
 
+#include "../../event/impl/EventContinuation_fwd.hpp"
 #include "../../text/u32/U32StringEditor.hpp"
 #include "../../time/TimePoint.hpp"
 #include "../../unit/CpIndex.hpp"
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -52,16 +55,21 @@ public:
     auto operator=(ReadLineBase &&) -> ReadLineBase & = delete;
 
 protected: // frontend support
-    /// Start an interactive line-editor operation.
-    void startBase();
-    /// Process available input and return the current operation status.
-    [[nodiscard]] auto updateBase() -> ReadLineStatus;
-    /// Run an interactive operation until it completes.
-    [[nodiscard]] auto waitForInputBase() -> ReadLineStatus;
-    /// End the active operation and restore the terminal state.
-    void stopBase() noexcept;
-    /// Test if a line-editor operation is active.
-    [[nodiscard]] auto isActiveBase() const noexcept -> bool { return _active; }
+    /// Bind the shared handler editor to its source.
+    /// @param source The public line editor that owns these handlers.
+    /// @return Its stable event editor.
+    [[nodiscard]] auto eventsBase(const event::EventSourcePtr &source) -> ReadLineEventEditor &;
+    /// Schedule the first asynchronous input check.
+    /// @param events Handlers bound to the current loop.
+    void startAsync(ReadLineEventEditor &events);
+    /// Cancel asynchronous input on the owner loop or during application cleanup.
+    void cancelAsync();
+    /// Cancel any scheduled operation and release terminal ownership.
+    void cancelBase() noexcept;
+    /// Run a blocking operation and return the completed result.
+    [[nodiscard]] auto waitForInputBase() -> ReadLineResult;
+    /// Test if input is scheduled or active.
+    [[nodiscard]] auto isActiveBase() const noexcept -> bool { return _active || _pending != nullptr; }
     /// Get the retained terminal.
     [[nodiscard]] auto terminal() const noexcept -> const TerminalPtr & { return _terminal; }
     /// Get the normalized editor options.
@@ -74,6 +82,10 @@ protected: // frontend support
     void resetPreferredColumn() noexcept;
 
 private: // concrete storage interface
+    /// Transfer committed data to the caller and clear editor ownership.
+    [[nodiscard]] virtual auto takeCommittedText() -> text::String = 0;
+    /// Clear buffered keys at the boundaries of protected operations.
+    virtual void purgePendingInput() noexcept {}
     /// Reset the concrete text storage for a new operation.
     virtual void resetText() = 0;
     /// Discard text stored by the active operation.
@@ -102,10 +114,21 @@ private: // setup and processing
     void validateOptions() const;
     /// Reset state for a newly started operation.
     void resetOperation();
-    /// Process terminal input after waiting for at most the specified duration.
-    [[nodiscard]] auto process(time::Milliseconds wait) -> ReadLineStatus;
-    /// Return the latched terminal status or idle status.
-    [[nodiscard]] auto currentStatus() const noexcept -> ReadLineStatus;
+    /// Acquire the terminal and render the initial state.
+    void startBase();
+    /// Restore the terminal and discard editing storage.
+    void stopBase() noexcept;
+    /// Schedule one owner-loop check after the requested delay.
+    /// @param delay Zero for immediate dispatch.
+    void scheduleInput(time::Milliseconds delay);
+    /// Process a bounded input burst and deliver any terminal outcome.
+    void processAsync();
+    /// Process at most one key, waiting no longer than the given duration.
+    /// @param wait Maximum time to wait for a key.
+    /// @return Whether to continue draining buffered input.
+    auto process(time::Milliseconds wait) -> bool;
+    /// Restore the terminal and transfer ownership of the completed result.
+    [[nodiscard]] auto finishInput() -> ReadLineResult;
     /// Handle one input key and report whether it was recognized.
     [[nodiscard]] auto handleKey(const Key &key) -> bool;
     /// Handle a cursor-navigation key.
@@ -113,7 +136,7 @@ private: // setup and processing
     /// Commit the current editor text.
     void commit();
     /// Cancel the current editor operation.
-    void cancel();
+    void cancelByKey();
     /// Finish the current editor operation because it timed out.
     void timeOut();
     /// Update the activity and timeout countdown state.
@@ -177,6 +200,8 @@ private: // layout and rendering
     void writeRenderedBuffer(const ReadableBuffer &buffer, int actualHeight);
 
 private:
+    std::unique_ptr<ReadLineEventEditor> _events;          ///< Lazily bound handlers.
+    event::impl::EventContinuationPtr _pending;            ///< Reserved callback for one asynchronous operation.
     TerminalPtr _terminal;                                 ///< Retained terminal.
     ReadLineOptions _options;                              ///< Normalized operation options.
     NowFn _nowFn;                                          ///< Monotonic clock source.

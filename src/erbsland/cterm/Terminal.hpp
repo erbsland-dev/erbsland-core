@@ -160,6 +160,8 @@ public: // initialization
     /// Call this after `initializeScreen()` to see if screen-size detection and terminal control features are active.
     /// @return `true` if the backend detected an interactive terminal or virtual mode is initialized.
     [[nodiscard]] auto isInteractive() const noexcept -> bool;
+    /// Test whether the backend writes to an interactive output destination.
+    [[nodiscard]] auto hasInteractiveOutput() const noexcept -> bool { return _backend->hasInteractiveOutput(); }
     /// Detect terminal resize changes.
     /// Native detection updates `size()`; virtual terminals retain the explicitly supplied size.
     void testScreenSize() noexcept;

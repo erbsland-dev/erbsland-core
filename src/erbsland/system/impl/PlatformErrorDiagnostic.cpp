@@ -5,6 +5,7 @@
 #include "../PlatformErrorContext.hpp"
 
 #include "../../err/ErrorDocumentBuilder.hpp"
+#include "../../text/impl/SensitiveMask.hpp"
 #include "../../text/TextDocument.hpp"
 #include "../../text/TextNode.hpp"
 
@@ -16,19 +17,18 @@ PlatformErrorDiagnostic::PlatformErrorDiagnostic(text::String title, PlatformErr
     _title{std::move(title)}, _context{std::move(context)} {
 }
 
-auto PlatformErrorDiagnostic::toString() const noexcept -> text::String {
-    return _title;
+auto PlatformErrorDiagnostic::toString(err::DiagnosticPolicy) const noexcept -> text::String {
+    return text::impl::maskSensitive(_title);
 }
 
-auto PlatformErrorDiagnostic::toTextDocument() const -> text::TextDocument {
-    auto builder = err::ErrorDocumentBuilder{_title, {}};
+void PlatformErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_title);
     if (_context != nullptr) {
         auto contextDocument = _context->toTextDocument();
         for (const auto &child : contextDocument.root()->children()) {
             builder.root()->add(child->clone());
         }
     }
-    return builder.takeDocument();
 }
 
 }

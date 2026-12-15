@@ -123,7 +123,7 @@ void LogManagerData::setConfiguration(LogConfiguration configuration) {
             {
                 const auto lock = std::scoped_lock{_mutex};
                 _reconfiguring = false;
-                if (!_queue.empty() && (!_paused || pressureReached())) {
+                if (needsDrainLocked()) {
                     scheduleLocked();
                 }
             }
@@ -146,15 +146,9 @@ void LogManagerData::setConfiguration(LogConfiguration configuration) {
                 queued.activeConfiguration = _activeConfiguration;
             }
             refreshTraceFlagsLocked();
-            _reconfiguring = false;
-            if (!_queue.empty() && (!_paused || pressureReached())) {
-                scheduleLocked();
-            }
-            lock.unlock();
-            _condition.notify_all();
         } catch (...) {
             _reconfiguring = false;
-            if (!_queue.empty() && (!_paused || pressureReached())) {
+            if (needsDrainLocked()) {
                 scheduleLocked();
             }
             for (const auto &writer : claimed) {
@@ -173,7 +167,16 @@ void LogManagerData::setConfiguration(LogConfiguration configuration) {
             removedWriters.push_back(writer);
         }
     }
+    // A queued flush must cover data already written through the retiring routes.
     closeWriters(removedWriters);
+    {
+        const auto lock = std::scoped_lock{_mutex};
+        _reconfiguring = false;
+        if (needsDrainLocked()) {
+            scheduleLocked();
+        }
+    }
+    _condition.notify_all();
 }
 
 void LogManagerData::addPersistentWriter(LogWriterPtr writer, LogWriterFilter filter) {
@@ -223,7 +226,7 @@ void LogManagerData::pause() noexcept {
 void LogManagerData::resume() noexcept {
     const auto lock = std::scoped_lock{_mutex};
     _paused = false;
-    if (!_queue.empty()) {
+    if (needsDrainLocked()) {
         scheduleLocked();
     }
 }
@@ -233,6 +236,7 @@ void LogManagerData::shutdown() noexcept {
         return;
     }
     auto lock = std::unique_lock{_mutex};
+    _condition.wait(lock, [this]() -> bool { return !_reconfiguring; });
     if (!_stopped) {
         _shuttingDown = true;
         _paused = false;
@@ -316,6 +320,8 @@ void LogManagerData::scheduleLocked() noexcept {
 void LogManagerData::drain() {
     while (true) {
         auto batch = std::vector<QueuedEntry>{};
+        auto complete = event::EventCallback{};
+        auto writers = std::vector<LogWriterPtr>{};
         {
             auto lock = std::unique_lock{_mutex};
             if (_reconfiguring && !_shuttingDown) {
@@ -324,7 +330,7 @@ void LogManagerData::drain() {
                 _condition.notify_all();
                 return;
             }
-            if (_queue.empty()) {
+            if (_queue.empty() && _flushRequests.empty()) {
                 _scheduled = false;
                 if (_shuttingDown) {
                     _stopped = true;
@@ -335,24 +341,44 @@ void LogManagerData::drain() {
                 }
                 return;
             }
-            if (_paused && !_shuttingDown && !pressureReached()) {
+            if (!needsDrainLocked()) {
                 _scheduled = false;
                 return;
             }
-            const auto activeConfiguration = _queue.front().activeConfiguration;
-            batch.reserve(std::min(cMaximumBatchEntries, _queue.size()));
-            while (
-                !_queue.empty() && batch.size() < cMaximumBatchEntries &&
-                _queue.front().activeConfiguration == activeConfiguration) {
-                _queuedBytes -= _queue.front().byteSize;
-                batch.emplace_back(std::move(_queue.front()));
-                _queue.pop_front();
+            // Only this worker removes batches. At this point all earlier batches have finished.
+            // A shutdown deadline also retires any entries it discarded.
+            const auto retired = _acceptedEntries.load() - _queue.size();
+            auto limit = cMaximumBatchEntries;
+            if (!_flushRequests.empty()) {
+                if (_flushRequests.front().through <= retired) {
+                    writers = _activeConfiguration->uniqueWriters();
+                    complete = std::move(_flushRequests.front().complete);
+                    _flushRequests.pop_front();
+                } else {
+                    limit = std::min<uint64_t>(limit, _flushRequests.front().through - retired);
+                }
+            }
+            if (!complete) {
+                const auto activeConfiguration = _queue.front().activeConfiguration;
+                batch.reserve(std::min(limit, _queue.size()));
+                while (
+                    !_queue.empty() && batch.size() < limit &&
+                    _queue.front().activeConfiguration == activeConfiguration) {
+                    _queuedBytes -= _queue.front().byteSize;
+                    batch.emplace_back(std::move(_queue.front()));
+                    _queue.pop_front();
+                }
             }
             _processing = true;
         }
 
         try {
-            processBatch(batch);
+            if (complete) {
+                flushWriters(writers);
+                complete();
+            } else {
+                processBatch(batch);
+            }
         } catch (...) {
             const auto lock = std::scoped_lock{_mutex};
             _processing = false;
@@ -438,6 +464,7 @@ void LogManagerData::closeWriters(const std::vector<LogWriterPtr> &writers) {
     auto completionCondition = std::condition_variable{};
     auto completed = false;
     _eventThread->loop()->invoke([this, writers, &completionMutex, &completionCondition, &completed]() -> void {
+        flushWriters(writers);
         for (const auto &writer : writers) {
             writer->close();
             writer->release(this);
@@ -458,12 +485,8 @@ void LogManagerData::stopWriters() noexcept {
         const auto lock = std::scoped_lock{_mutex};
         writers = _activeConfiguration->uniqueWriters();
     }
+    flushWriters(writers);
     for (const auto &writer : writers) {
-        try {
-            writer->flush();
-        } catch (const RuntimeError &) {
-            ++_writerFailures;
-        }
         writer->close();
         writer->release(this);
     }

@@ -9,22 +9,31 @@
 #include "impl/OptionDocumentBuilder.hpp"
 #include "impl/OptionParser.hpp"
 
+#include "../err/ErrorDocumentBuilder.hpp"
 #include "../i18n/DisplayText.hpp"
 #include "../stream/StandardStreams.hpp"
 #include "../stream/TextOutputStream.hpp"
+#include "../text/Char.hpp"
+#include "../text/Literals.hpp"
 #include "../text/PlainTextRenderer.hpp"
 #include "../text/StringConverter.hpp"
+#include "../text/StringEditor.hpp"
 #include "../text/TextDocument.hpp"
+#include "../text/u8/U8StringConstIterator.hpp"
 
 #include <utility>
 
 namespace erbsland::options {
 
 using namespace stream;
+using err::DiagnosticPolicy;
 using namespace unit;
+using namespace text::literals;
+using text::Char;
 using text::PlainTextRenderer;
 using text::String;
 using text::StringConverter;
+using text::StringEditor;
 using text::TextDocument;
 
 void OptionManager::renderPlainDocument(const TextDocument &document, const TextOutputStreamPtr &output) {
@@ -40,6 +49,67 @@ OptionManager::OptionManager(OptionsPtr options) : _options{std::move(options)} 
     if (_options == nullptr) {
         _options = Options::create();
     }
+}
+
+auto OptionManager::tokenize(const String &line, const OptionParserFlags flags) -> core::CommandLineArguments {
+    auto result = core::CommandLineArguments{};
+    auto token = StringEditor{};
+    auto quote = Char{};
+    auto escaped = false;
+    auto present = false;
+    for (const auto character : line) {
+        if (escaped) {
+            token.append(character);
+            escaped = false;
+            present = true;
+        } else if (flags.isSet(OptionParserFlag::BackslashEscapes) && character == U'\\' && quote != U'\'') {
+            escaped = true;
+            present = true;
+        } else if (quote != U'\0') {
+            if (character == quote) {
+                quote = Char{};
+            } else {
+                token.append(character);
+            }
+        } else if (character == U'"' || character == U'\'') {
+            quote = character;
+            present = true;
+        } else if (character.isAsciiWhitespace()) {
+            if (present) {
+                result.append(token);
+                token.clear();
+                present = false;
+            }
+        } else {
+            token.append(character);
+            present = true;
+        }
+    }
+    if (escaped || quote != U'\0') {
+        throw OptionError{OptionErrorContext{}
+                .setReason(OptionErrorReason::SyntaxError)
+                .setTitle(i18n::displayText("options.unfinished_argument_title"_el))
+                .setDescription(i18n::displayText("options.unfinished_argument_description"_el))};
+    }
+    if (present) {
+        result.append(token);
+    }
+    return result;
+}
+
+auto OptionManager::parseLine(const String &line) -> OptionResult {
+    auto arguments = core::CommandLineArguments{};
+    try {
+        arguments = tokenize(line, _options->parserFlags());
+    } catch (const OptionError &error) {
+        auto result = OptionResult{};
+        result.setStatus(OptionResultStatus::Error);
+        result.setValues(OptionValues::create());
+        result.setErrorContext(error.context());
+        return result;
+    }
+    arguments.prepend(_options->executablePath());
+    return parse(arguments);
 }
 
 auto OptionManager::parse(const int argc, char *argv[]) -> OptionResult {
@@ -119,7 +189,8 @@ void OptionManager::displayVersion(const String &moduleName) const {
 }
 
 void OptionManager::displayError(const OptionErrorContext &errorContext) const {
-    renderPlainDocument(errorDocument(errorContext), stdErr());
+    const auto output = stdErrTarget();
+    renderPlainDocument(errorDocument(errorContext, DiagnosticPolicy::from(output)), output);
 }
 
 auto OptionManager::helpDocument(const String &moduleName) const -> TextDocument {
@@ -138,8 +209,11 @@ auto OptionManager::versionDocument(const String &moduleName) const -> TextDocum
     return impl::OptionDocumentBuilder{_options}.versionDocument(moduleName);
 }
 
-auto OptionManager::errorDocument(const OptionErrorContext &errorContext) const -> TextDocument {
-    return impl::OptionDocumentBuilder{_options}.errorDocument(errorContext);
+auto OptionManager::errorDocument(const OptionErrorContext &errorContext, const DiagnosticPolicy policy) const
+    -> TextDocument {
+    auto builder = err::ErrorDocumentBuilder{policy};
+    impl::OptionDocumentBuilder{_options}.buildErrorDocument(builder, errorContext);
+    return builder.takeDocument();
 }
 
 auto OptionManager::convertCommandLineArguments(const int argc, char *argv[]) -> core::CommandLineArguments {

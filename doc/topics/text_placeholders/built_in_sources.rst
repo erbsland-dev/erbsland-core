@@ -69,7 +69,14 @@ Without that flag, a missing or unreadable variable produces the literal text ``
 An existing variable containing an empty string produces empty text; add the :doc:`built_in_filters` ``required`` filter
 when an empty value is also unacceptable.
 
-Environment values are ordinary replacement text.
+The default source marks results as sensitive when the variable name contains ``secret``, ``key``, ``pw``, ``password``,
+``passwd``, ``passphrase``, or ``token``, ignoring case.
+Substring matching includes names such as ``PWD`` and ``MONKEY``.
+To use your own naming convention, pass a compiled regular expression as the second argument to
+``addEnvironmentSource()`` or ``Parser::addPlaceholderEnvironmentSource()``.
+Core searches the variable name using that expression and its flags.
+The replacement pattern also applies to missing variables that yield ``undefined``.
+
 By default, ``env`` removes Unicode control and format characters except tab and newline.
 This keeps line breaks in multi-line data while excluding terminal controls and directional formatting.
 The ``,unsafe_raw`` flag disables that cleanup, so use it only when the destination can safely handle the raw value.

@@ -6,11 +6,13 @@
 #include "../cterm/support/BlockStringTestHelper.hpp"
 #include "../i18n/DisplayTextTestLayer.hpp"
 
+#include <erbsland/AnyStringBuilderStream.hpp>
 #include <erbsland/ApplicationInfo.hpp>
 #include <erbsland/ArgumentIndex.hpp>
 #include <erbsland/cterm/TerminalDocumentRenderer.hpp>
 #include <erbsland/cterm/TerminalDocumentStyle.hpp>
 #include <erbsland/Diagnostic.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/DisplayText.hpp>
 #include <erbsland/ItemCount.hpp>
 #include <erbsland/Literals.hpp>
@@ -29,6 +31,7 @@
 #include <erbsland/OptionSet.hpp>
 #include <erbsland/OptionType.hpp>
 #include <erbsland/OptionValues.hpp>
+#include <erbsland/StandardStreams.hpp>
 #include <erbsland/StringConverter.hpp>
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringJoins.hpp>
@@ -321,7 +324,7 @@ public:
         auto context = OptionErrorContext{}.setOptions(options).setReason(OptionErrorReason::UnknownName);
         context.setSuggestions(
             el::text::StringList{cVOption, cVerboseOption, "run"_el, "verbose-alias"_el, "custom"_el, "--custom"_el});
-        auto writer = renderHelp(manager.errorDocument(context));
+        auto writer = renderHelp(manager.errorDocument(context, el::DiagnosticPolicy::potentiallyStored()));
         requireColor(requireRenderedLine(writer, "  -v"), "-v", fg::BrightYellow);
         requireColor(requireRenderedLine(writer, "  --verbose"), "--verbose", fg::BrightCyan);
         requireColor(requireRenderedLine(writer, "  run"), "run", fg::BrightGreen);
@@ -331,7 +334,7 @@ public:
         context.setReason(OptionErrorReason::UnexpectedValueType)
             .setOption(options->optionSets().back()->options().back());
         context.setSuggestions(el::text::StringList{"--safe"_el});
-        writer = renderHelp(manager.errorDocument(context));
+        writer = renderHelp(manager.errorDocument(context, el::DiagnosticPolicy::potentiallyStored()));
         requireColor(requireRenderedLine(writer, "  --safe"), "--safe", fg::BrightGreen);
     }
 
@@ -408,7 +411,9 @@ public:
                 REQUIRE_EQUAL(context.description(), "Translated help keyword rules."_el);
                 REQUIRE(context.arguments().isEmpty());
                 REQUIRE(context.suggestions().isEmpty());
-                REQUIRE(!manager.errorDocument(context).toString().contains(helpArgument));
+                REQUIRE(!manager.errorDocument(context, el::DiagnosticPolicy::potentiallyStored())
+                        .toString()
+                        .contains(helpArgument));
                 REQUIRE_FALSE(callbackCalled);
                 try {
                     static_cast<void>(manager.detailedHelpDocument({}, keyword));
@@ -519,7 +524,8 @@ public:
         const auto result = manager.parse(arguments);
         REQUIRE(result.errorContext().has_value());
 
-        const auto text = toStdString(manager.errorDocument(result.errorContext().value()).toString());
+        const auto text = toStdString(
+            manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "Perhaps:\n");
         requireContains(text, "--verbose");
         requireBefore(text, "Perhaps:", "Usage:");
@@ -849,7 +855,14 @@ public:
             .setArgumentIndex(el::unit::ArgumentIndex{1U})
             .setArguments(makeArgs({"demo-tool"_el, "--name"_el}));
 
-        auto document = manager.errorDocument(context);
+        const auto capture = el::stream::AnyStringBuilderStream::create();
+        const auto redirect = el::stream::redirectStdErr(capture);
+        manager.displayError(context);
+        REQUIRE(capture->toU8String().contains("Argument: 1"_el));
+        REQUIRE_FALSE(capture->toU8String().contains("Command Line Arguments:"_el));
+        REQUIRE_FALSE(
+            manager.errorDocument(context, el::DiagnosticPolicy::potentiallyStored()).toString().contains("│"_el));
+        auto document = manager.errorDocument(context, el::DiagnosticPolicy::interactive());
         const auto text = toStdString(document.toString());
         requireContains(text, "Error: Invalid option value\n");
         requireContains(text, "Error Source:\n");
@@ -881,7 +894,8 @@ public:
         const auto result = manager.parse(arguments);
         REQUIRE(result.errorContext().has_value());
 
-        const auto text = toStdString(manager.errorDocument(result.errorContext().value()).toString());
+        const auto text = toStdString(
+            manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::interactive()).toString());
         requireContains(text, "\"--test\\u{1b}\" is not a valid long option.");
         requireContains(text, "2 │ --test\\u{1b}\n");
         requireContains(text, "  │ ▔▔▔▔▔▔▔▔▔▔▔▔\n");
@@ -925,7 +939,7 @@ public:
                     "--bad"_el,
                     "tail"_el}));
 
-        auto document = manager.errorDocument(context);
+        auto document = manager.errorDocument(context, el::DiagnosticPolicy::interactive());
         const auto text = toStdString(document.toString());
         requireMissing(text, "0 | tool\n");
         requireContains(text, " 4 │ a3\n");
@@ -951,7 +965,8 @@ public:
             .setDescription("Provide <file> before running this command."_el)
             .setOption(fileOption);
 
-        const auto text = toStdString(manager.errorDocument(context).toString());
+        const auto text =
+            toStdString(manager.errorDocument(context, el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "Required argument is missing\n");
         requireContains(text, "Usage:\n");
         requireContains(text, "file_size_monitor [options] <file>\n");
@@ -979,7 +994,8 @@ public:
 
         REQUIRE(context.options());
         REQUIRE(context.option());
-        const auto text = toStdString(OptionError{context}.diagnostic()->toTextDocument().toString());
+        const auto text = toStdString(
+            OptionError{context}.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "Invalid integer value\n");
         requireContains(text, "Usage:\n");
         requireContains(text, "tool [options]\n");
@@ -1001,13 +1017,13 @@ public:
         const auto result = manager.parse(arguments);
         REQUIRE(result.errorContext().has_value());
 
-        const auto text = toStdString(manager.errorDocument(result.errorContext().value()).toString());
+        const auto text = toStdString(
+            manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "tool run [options]\n");
         requireContains(text, "Option Help:\n");
         requireContains(text, "View Full Module Help:\n");
         requireContains(text, "tool run --help");
-        requireContains(text, "4 │ wrong\n");
-        requireContains(text, "   │ \u2594\u2594\u2594\u2594\u2594\n");
+        requireMissing(text, "4 │ wrong\n");
     }
 
     void testSetAndModuleSubjectsRenderTheirOwnHelp() {
@@ -1025,14 +1041,15 @@ public:
 
         auto setContext = OptionErrorContext{};
         setContext.setTitle("Option group rejected the command"_el).setOptionSet(optionSet);
-        auto text = toStdString(manager.errorDocument(setContext).toString());
+        auto text =
+            toStdString(manager.errorDocument(setContext, el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "Option Group Help:\n");
         requireContains(text, "Network Options");
         requireContains(text, "Configure network access.");
 
         auto moduleContext = OptionErrorContext{};
         moduleContext.setTitle("Module rejected the command"_el).setModule(module);
-        text = toStdString(manager.errorDocument(moduleContext).toString());
+        text = toStdString(manager.errorDocument(moduleContext, el::DiagnosticPolicy::potentiallyStored()).toString());
         requireContains(text, "Module Help:\n");
         requireContains(text, "run");
         requireContains(text, "Run the configured operation.");

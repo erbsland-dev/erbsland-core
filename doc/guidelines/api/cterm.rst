@@ -72,6 +72,7 @@ Input Types
     MoveMode // absolute or relative cursor movement
     ReadLine, ReadSecret // ordinary and protected interactive single-line editors
     ReadLineOptions, ReadLineDisplayStyle // reusable editor behavior and presentation
+    ReadLineEventEditor // owner-loop result and error handlers shared by both editors
     ReadLineResult, ReadLineStatus // shared interactive input result and status
 
 Terminal Integration Types
@@ -186,8 +187,9 @@ Interactive Read Patterns
 .. code-block:: text
 
     T::create(terminal[, options]) -> TPtr // retain a terminal and copy normalized editor options
-    o.start()/stop() // begin or end a polling input lifecycle
-    o.update()/waitForInput() -> ReadLineResult // poll once or block until a terminal result
+    o.waitForInput() -> ReadLineResult // block until one result is available
+    o.events().onResult(callback).onError(callback) // replace owner-loop handlers
+    o.start()/cancel()/isActive() // begin, cancel or inspect event-driven input
     o.status()/data() -> T // inspect a ReadLineResult outcome and ordinary or marked committed text
     o.set❮Property❯(value) -> ReadLineOptions& // fluently configure shared editor behavior
 

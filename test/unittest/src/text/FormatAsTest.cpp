@@ -32,6 +32,7 @@ using namespace text;
 
 struct CustomTextValue {
     std::string value;
+    bool sensitive{false};
 
     [[nodiscard]] auto toString() const -> String { return String{std::string_view{"ignored"}}; }
 };
@@ -52,7 +53,11 @@ namespace erbsland::text {
 template <>
 struct FormatAs<test::CustomTextValue> {
     [[nodiscard]] auto format(const test::CustomTextValue &value) const -> String {
-        return String{StringEditor{std::string_view{value.value}}};
+        auto text = String{StringEditor{std::string_view{value.value}}};
+        if (value.sensitive) {
+            text.markAsSensitive();
+        }
+        return text;
     }
 };
 
@@ -67,6 +72,14 @@ public:
         const auto result = format.build(CustomTextValue{"name"});
 
         REQUIRE_EQUAL(StringConverter{result}.toStdString(), std::string{"name"});
+    }
+
+    void testSensitiveFormatAs() {
+        const auto value = CustomTextValue{"private", true};
+        REQUIRE_EQUAL(StringConverter{U8Format{"{}"}.build(value)}.toStdString(), std::string{"***"});
+        const auto exposed = U8Format{"{:text:expose-sensitive}"}.build(value);
+        REQUIRE_EQUAL(StringConverter{exposed}.toStdString(), std::string{"private"});
+        REQUIRE(exposed.isSensitive());
     }
 
     void testCustomToString() {

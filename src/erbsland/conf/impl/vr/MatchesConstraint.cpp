@@ -20,6 +20,9 @@ MatchesConstraint::MatchesConstraint(const text::String &pattern, const bool isV
         }
         _regex = re::RegEx::compile(pattern, flags);
     } catch (const re::RegExError &error) {
+        if (pattern.isSensitive()) {
+            throwValidationError("Invalid regular expression in the matches constraint"_el);
+        }
         throwValidationError(text::StringFormat{"Invalid regular expression: {}"_el}.build(error.toString()));
     }
 }

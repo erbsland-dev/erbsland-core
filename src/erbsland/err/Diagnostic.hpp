@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include "DiagnosticPolicy.hpp"
+#include "ErrorDocumentBuilder_fwd.hpp"
+
 #include "../text/String.hpp"
 #include "../text/TextDocument_fwd.hpp"
 #include "../unit/CodeLocation.hpp"
@@ -35,9 +38,18 @@ public:
 
 public: // conversion
     /// Render this diagnostic as plain text.
-    [[nodiscard]] virtual auto toString() const noexcept -> text::String;
+    /// @param policy Disclosure policy for the destination.
+    /// @return The text for this diagnostic.
+    [[nodiscard]] virtual auto toString(DiagnosticPolicy policy) const noexcept -> text::String;
     /// Render this diagnostic as a structured text document.
-    [[nodiscard]] virtual auto toTextDocument() const -> text::TextDocument;
+    /// @param policy Disclosure policy for the destination.
+    /// @return The diagnostic document.
+    [[nodiscard]] auto toTextDocument(DiagnosticPolicy policy) const -> text::TextDocument;
+
+protected: // construction
+    /// Populate the document for this diagnostic.
+    /// @param builder The destination builder. Use its excerpt operations for original input.
+    virtual void buildDocument(ErrorDocumentBuilder &builder) const = 0;
 };
 
 /// Shared diagnostic pointer.

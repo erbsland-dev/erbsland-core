@@ -22,6 +22,8 @@ public:
     /// @return A non-empty list of unique regular ELCL names.
     [[nodiscard]] virtual auto sourceNames() const -> StringList = 0;
     /// Resolve a placeholder source.
+    /// Mark secret results with String::markAsSensitive(), including empty secret values.
+    /// Report failures without resolved secrets in the reason or cause.
     /// @param sourceName The normalized, case-insensitive source name.
     /// @param parameter The decoded, case-preserving source parameter.
     /// @return The replacement text.

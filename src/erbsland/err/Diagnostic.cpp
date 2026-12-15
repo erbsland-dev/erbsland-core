@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "Diagnostic.hpp"
 
+#include "ErrorDocumentBuilder.hpp"
 #include "RuntimeError.hpp"
 
 #include "../text/PlainTextRenderer.hpp"
@@ -23,17 +24,19 @@ auto Diagnostic::location() const noexcept -> unit::CodeLocation {
     return {};
 }
 
-auto Diagnostic::toString() const noexcept -> String {
+auto Diagnostic::toString(const DiagnosticPolicy policy) const noexcept -> String {
     try {
-        auto document = toTextDocument();
+        auto document = toTextDocument(policy);
         return PlainTextRenderer{document}.build();
     } catch (const err::RuntimeError &) {
         return {};
     }
 }
 
-auto Diagnostic::toTextDocument() const -> TextDocument {
-    return {};
+auto Diagnostic::toTextDocument(const DiagnosticPolicy policy) const -> TextDocument {
+    auto builder = ErrorDocumentBuilder{policy};
+    buildDocument(builder);
+    return builder.takeDocument();
 }
 
 }

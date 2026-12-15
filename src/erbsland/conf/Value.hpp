@@ -78,9 +78,7 @@ public: // validation
     /// @return The rule or nullptr if this value was not validated.
     [[nodiscard]] virtual auto validationRule() const noexcept -> vr::RulePtr = 0;
     /// Test if this value is a secret.
-    /// This is a convenience method, checking the assigned validation rule.
-    /// @return `true` if the validation rule marks this value as secret. `false` otherwise or if this
-    /// value wasn't validated.
+    /// @return True for sensitive text, even before validation, or for any value marked secret by its rule.
     [[nodiscard]] virtual auto isSecret() const noexcept -> bool;
     /// Test if this value is a default value from a validation-rules document.
     [[nodiscard]] virtual auto isDefaultValue() const noexcept -> bool = 0;

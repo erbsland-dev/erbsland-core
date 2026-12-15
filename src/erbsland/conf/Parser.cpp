@@ -48,8 +48,8 @@ void Parser::removePlaceholderFilter(const placeholder::FilterPtr &filter) noexc
     _settings.placeholderRegistry->removeFilter(filter);
 }
 
-void Parser::addPlaceholderEnvironmentSource(const String &name) {
-    addPlaceholderSource(std::make_shared<placeholder::EnvironmentSource>(name));
+void Parser::addPlaceholderEnvironmentSource(const String &name, re::ConstRegExPtr secretNamePattern) {
+    addPlaceholderSource(std::make_shared<placeholder::EnvironmentSource>(name, std::move(secretNamePattern)));
 }
 
 void Parser::setPlaceholderVariableSource(StringMap<String> variables, const String &name) {

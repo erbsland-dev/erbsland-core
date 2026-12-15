@@ -43,10 +43,7 @@ auto Value::toTestValueTree(const TestFormat format) const noexcept -> String {
 }
 
 auto Value::isSecret() const noexcept -> bool {
-    if (!wasValidated()) {
-        return false;
-    }
-    return validationRule()->isSecret();
+    return (type() == ValueType::Text && asText().isSensitive()) || (wasValidated() && validationRule()->isSecret());
 }
 
 auto Value::toValueList() const noexcept -> ConstValueList {

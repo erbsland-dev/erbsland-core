@@ -3,12 +3,14 @@
 
 #include "ParserTestHelper.hpp"
 
+#include <erbsland/conf/vr/Rules.hpp>
 #include <erbsland/EnvironmentVariables.hpp>
 #include <erbsland/LogicFailure.hpp>
 #include <erbsland/ParameterFailure.hpp>
 #include <erbsland/placeholder/Filter.hpp>
 #include <erbsland/placeholder/ReplacerError.hpp>
 #include <erbsland/placeholder/Source.hpp>
+#include <erbsland/RegEx.hpp>
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringJoins.hpp>
 #include <erbsland/StringMap.hpp>
@@ -17,6 +19,10 @@ using namespace el::text::literals;
 
 TESTED_TARGETS(Parser Source Filter EnvironmentSource TextFilter)
 class ParserPlaceholderTest final : public UNITTEST_SUBCLASS(ParserTestHelper) {
+    static constexpr auto cFirstListEntry = "main.list[0]"_el;
+    static constexpr auto cSecondListEntry = "main.list[1]"_el;
+    static constexpr auto cMultilineValue = "main.multi"_el;
+
     class EchoSource final : public el::text::placeholder::Source {
     public:
         [[nodiscard]] auto sourceNames() const -> el::text::StringList override {
@@ -33,6 +39,14 @@ class ParserPlaceholderTest final : public UNITTEST_SUBCLASS(ParserTestHelper) {
             if (parameter == "fail"_el) {
                 throw el::text::placeholder::ReplacerError{
                     el::text::placeholder::ReplacerErrorCategory::Access, "Injected source failure."_el};
+            }
+            if (parameter == "credential"_el || parameter == "empty credential"_el) {
+                auto result = el::String{};
+                if (parameter == "credential"_el) {
+                    result = "resolved-test-value"_el;
+                }
+                result.markAsSensitive();
+                return result;
             }
             return parameter;
         }
@@ -140,9 +154,101 @@ public:
             "    \"\"\"\n"_el);
         REQUIRE_EQUAL(doc->value("names.\"${echo:name}\""_el)->asText(), "text-name"_el);
         REQUIRE_EQUAL(doc->value("main.code"_el)->asText(), "${echo:code}"_el);
-        REQUIRE_EQUAL(doc->value("main.list[0]"_el)->asText(), "one"_el);
-        REQUIRE_EQUAL(doc->value("main.list[1]"_el)->asText(), "two"_el);
-        REQUIRE_EQUAL(doc->value("main.multi"_el)->asText(), "before inside"_el);
+        REQUIRE_EQUAL(doc->value(cFirstListEntry)->asText(), "one"_el);
+        REQUIRE_EQUAL(doc->value(cSecondListEntry)->asText(), "two"_el);
+        REQUIRE_EQUAL(doc->value(cMultilineValue)->asText(), "before inside"_el);
+    }
+
+    void testPerValueSecrecyInListsAndMultilineText() {
+        auto parser = Parser{};
+        parser.addPlaceholderSource(std::make_shared<EchoSource>());
+        parser.addPlaceholderTextFilters();
+        doc = parser.parseTextOrThrow(
+            "[main]\n"
+            "list: \"ordinary\", \"${echo:empty credential}\", \"before ${echo:credential|upper} after\"\n"
+            "multi: \"\"\"\n    before\n    ${echo:credential}\n    after\n    \"\"\"\n"_el);
+        REQUIRE_FALSE(doc->valueOrThrow(cFirstListEntry)->isSecret());
+        REQUIRE(doc->valueOrThrow(cSecondListEntry)->isSecret());
+        REQUIRE(doc->valueOrThrow("main.list[2]"_el)->isSecret());
+        REQUIRE(doc->valueOrThrow(cMultilineValue)->isSecret());
+    }
+
+    void testRuleDocumentKeepsSecretOperandsAndCustomMessagesOutOfErrors() {
+        auto parser = Parser{};
+        parser.addPlaceholderSource(std::make_shared<EchoSource>());
+        const auto document = parser.parseTextOrThrow("[main]\nvalue: \"ordinary\"\n"_el);
+        for (const auto operand : {"equals"_el, "starts"_el, "ends"_el, "contains"_el, "in"_el}) {
+            auto rulesText = el::join(
+                "[main.value]\ntype: \"text\"\n"_el,
+                operand,
+                ": \"${echo:credential}\"\nerror: \"${echo:credential}\"\n"_el);
+            const auto rules = vr::Rules::createFromDocument(parser.parseTextOrThrow(rulesText));
+            try {
+                rules->validate(document, 1);
+                REQUIRE(false);
+            } catch (const ConfError &error) {
+                REQUIRE(error.description().contains("***"_el));
+                REQUIRE_FALSE(error.description().contains("resolved-test-value"_el));
+                REQUIRE(error.cause() == nullptr);
+            }
+        }
+    }
+
+    void testSecretKeyReferenceInRuleDocument() {
+        auto key = el::String{"private_key_reference"_el};
+        key.markAsSensitive();
+        auto parser = Parser{};
+        parser.setPlaceholderVariableSource({{{"reference"_el, key}}});
+        const auto schema = parser.parseTextOrThrow("[main.value]\ntype: \"text\"\nkey: \"${var:reference}\"\n"_el);
+        try {
+            static_cast<void>(vr::Rules::createFromDocument(schema));
+            REQUIRE(false);
+        } catch (const ConfError &error) {
+            REQUIRE(error.description().contains("***"_el));
+            REQUIRE_FALSE(error.reason().contains(key));
+            REQUIRE(error.cause() == nullptr);
+        }
+    }
+
+    void testMarkedRulePathsHideDerivedNames() {
+        auto parser = Parser{};
+        auto key = el::String{"items.vr_entry.private_field"_el};
+        auto source = el::String{"private_source"_el};
+        key.markAsSensitive();
+        source.markAsSensitive();
+        parser.setPlaceholderVariableSource({{{"key"_el, key}, {"source"_el, source}}});
+        const auto keySchema = parser.parseTextOrThrow(
+            "*[vr_key]\nkey: \"${var:key}\"\n"
+            "[items]\ntype: \"section_list\"\n"
+            "[items.vr_entry.private_field]\ntype: \"boolean\"\n"_el);
+        const auto dependencySchema = parser.parseTextOrThrow(
+            "[main]\ntype: \"section\"\n"
+            "*[main.vr_dependency]*\nmode: \"if\"\nsource: \"${var:source}\"\ntarget: \"missing\"\n"_el);
+        for (const auto &schema : {keySchema, dependencySchema}) {
+            try {
+                static_cast<void>(vr::Rules::createFromDocument(schema));
+                REQUIRE(false);
+            } catch (const ConfError &error) {
+                REQUIRE(error.description().contains("***"_el));
+                REQUIRE_FALSE(error.description().contains("private_field"_el));
+                REQUIRE_FALSE(error.description().contains("private_source"_el));
+                REQUIRE(error.cause() == nullptr);
+            }
+        }
+    }
+
+    void testEnvironmentSecretNamePatterns() {
+        auto parser = Parser{};
+        parser.addPlaceholderEnvironmentSource();
+        parser.addPlaceholderEnvironmentSource("custom"_el, el::RegEx::compile("^CUSTOM$"_el));
+        for (const auto name : {"sEcReT", "KEY", "pW", "password", "PASSWD", "PassPhrase", "token", "PWD", "MONKEY"}) {
+            const auto expression = el::join("\"${env:ERBSLAND_TEST_"_el, el::String{name}, ",unsafe_raw}\""_el);
+            REQUIRE(parseValue(parser, expression).isSensitive());
+        }
+        REQUIRE_FALSE(parseValue(parser, R"("${env:ERBSLAND_TEST_ORDINARY}")"_el).isSensitive());
+        REQUIRE(parseValue(parser, R"("${custom:CUSTOM}")"_el).isSensitive());
+        REQUIRE_FALSE(parseValue(parser, R"("${custom:custom}")"_el).isSensitive());
+        REQUIRE_FALSE(parseValue(parser, R"("${custom:API_TOKEN}")"_el).isSensitive());
     }
 
     void testSyntaxAndDispatchErrors() {

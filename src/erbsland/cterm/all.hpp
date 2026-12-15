@@ -63,6 +63,7 @@
 #include "ParagraphSpacing.hpp"
 #include "ReadLine.hpp"
 #include "ReadLineDisplayStyle.hpp"
+#include "ReadLineEventEditor.hpp"
 #include "ReadLineOptions.hpp"
 #include "ReadLineResult.hpp"
 #include "ReadLineStatus.hpp"

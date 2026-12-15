@@ -59,6 +59,8 @@ target_sources(erbsland-core PRIVATE
         ReadLine.hpp
         ReadLineBase.cpp
         ReadLineBase.hpp
+        ReadLineBase_events.cpp
+        ReadLineBase_fwd.hpp
         ReadLineBase_render.cpp
         ReadLineLayout_fwd.hpp
         ReadLineLayoutTypes.hpp

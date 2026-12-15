@@ -7,7 +7,6 @@
 #include "../../err/RuntimeError.hpp"
 #include "../../i18n/DisplayText.hpp"
 #include "../../text/Literals.hpp"
-#include "../../text/PlainTextRenderer.hpp"
 
 #include <utility>
 
@@ -36,18 +35,8 @@ auto OptionErrorDiagnostic::location() const noexcept -> unit::CodeLocation {
     return result;
 }
 
-auto OptionErrorDiagnostic::toString() const noexcept -> String {
-    try {
-        auto document = toTextDocument();
-        return PlainTextRenderer{document}.build();
-    } catch (const err::RuntimeError &) {
-        return {};
-    }
-}
-
-auto OptionErrorDiagnostic::toTextDocument() const -> TextDocument {
-
-    return OptionDocumentBuilder{_context.options()}.errorDocument(_context);
+void OptionErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    OptionDocumentBuilder{_context.options()}.buildErrorDocument(builder, _context);
 }
 
 }

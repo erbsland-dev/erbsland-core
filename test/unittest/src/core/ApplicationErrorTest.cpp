@@ -7,6 +7,7 @@
 
 #include <erbsland/Application.hpp>
 #include <erbsland/ApplicationError.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/DisplayText.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/TextDocument.hpp>
@@ -21,7 +22,7 @@ public:
         auto applicationScope = ApplicationTestScope<>{};
         const auto error = el::core::ApplicationError{"Startup failed"_el};
         REQUIRE_EQUAL(error.title(), "Startup failed"_el);
-        const auto text = error.diagnostic()->toTextDocument().toString();
+        const auto text = error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
         REQUIRE(text.contains("Startup failed"_el));
     }
 
@@ -32,7 +33,7 @@ public:
             .setSourcePath("/tmp/app.conf"_el)
             .setCodeLocation({el::unit::LineIndex{4U}, el::unit::ColumnIndex{6U}});
         const auto error = el::core::ApplicationError{context, {}};
-        const auto text = error.diagnostic()->toTextDocument().toString();
+        const auto text = error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
 
         REQUIRE(text.contains("Invalid configuration"_el));
         REQUIRE(text.contains("Correct the marked value."_el));
@@ -62,7 +63,7 @@ public:
             {""_el, "unknown_error"_el, "Unspecified"_el},
         };
         const auto error = el::core::ApplicationError{el::core::ApplicationErrorContext{}, {}};
-        const auto text = error.diagnostic()->toTextDocument().toString();
+        const auto text = error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
         REQUIRE(text.contains("Unspecified"_el));
     }
 };

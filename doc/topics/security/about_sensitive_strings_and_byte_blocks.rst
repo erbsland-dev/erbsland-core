@@ -69,8 +69,10 @@ This keeps the cleanup policy attached to input as you pass it through your appl
 Secure-storage placeholders also return marked UTF-8 text, which keeps its mark through built-in filters and
 replacement.
 See :doc:`/topics/cryptology/configuring_tls` for an example that reads a signing-key password this way.
-Memory sensitivity and configuration secrecy serve different purposes: mark secret configuration fields in your
-validation rules as well, so logging and export can recognize them.
+Configuration text backed by a sensitive string reports ``Value::isSecret()`` immediately.
+A schema can also mark a credential field secret when its value comes from an ordinary string.
+Applications can consult ``isSecret()`` before logging or exporting values.
+See :ref:`diagnostic-source-excerpts` for how Core reports errors involving secrets.
 
 Allocation-Level Marking
 ========================
@@ -97,9 +99,12 @@ When you build a message from marked UTF-8 text, the destination becomes sensiti
 Appending, inserting, replacing, and joining mark the destination before copying the source bytes.
 Copies, slices, trims, escaped text, and modified results preserve the source mark, and a marked destination stays
 marked during mutation.
-UTF-8 builders and formatters also preserve marked string arguments.
-For example, a formatted string containing a marked password receives sensitive storage, but it still contains a
-readable password; the mark does not redact output.
+UTF-8 builders preserve marked string arguments.
+``StringFormat`` masks marked string and byte-block fields with ``***`` by default.
+A masked field contributes no sensitive bytes and leaves the destination's existing mark unchanged.
+Explicit exposure with ``{:text:expose-sensitive}`` or ``{:bytes:expose-sensitive}`` produces readable content and marks
+the UTF-8 result.
+Direct writes, ordinary string operations, and ``ByteFormat`` still display the supplied data.
 
 Owning byte blocks carry the same cleanup information into deep copies, appends, inserts, replacements, overwrites, XOR
 operations, and joins.
@@ -117,8 +122,8 @@ This distinction also matters when passing data to native or third-party APIs.
 ``StringEncoder::encode()`` writes marked UTF-8 text into a sensitive byte block for every target encoding.
 To recover the exact bytes as a marked UTF-8 string, use ``StringDecoder::decodeUtf8Bytes()`` on the owning block.
 String conversions to another character width or to standard-library strings produce ordinary unmarked results.
-Similarly, a marked byte block can be converted to a byte buffer, formatted, or copied into a vector without protecting
-that separate destination.
+Similarly, a marked byte block can be converted to a byte buffer, converted directly to hexadecimal text, or copied into
+a vector without protecting that separate destination.
 Custom formatters and diagnostic code are responsible for the copies they create.
 
 Treat each such conversion as a new place where the secret is stored.

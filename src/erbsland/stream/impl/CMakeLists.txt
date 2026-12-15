@@ -49,6 +49,7 @@ target_sources(erbsland-core PRIVATE
         StandardStreamRedirectData_fwd.hpp
         StandardStreamRegistry.cpp
         StandardStreamRegistry.hpp
+        StandardStreamRegistry_fwd.hpp
         StandardStreamSlot.hpp
         StandardTextOutputStream.cpp
         StandardTextOutputStream.hpp

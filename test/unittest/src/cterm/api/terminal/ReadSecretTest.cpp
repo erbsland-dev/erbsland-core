@@ -4,6 +4,7 @@
 #include "../../support/TerminalTestBackend.hpp"
 
 #include <erbsland/cterm/ReadSecret.hpp>
+#include <erbsland/EventLoop.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/ParameterFailure.hpp>
 #include <erbsland/StringConverter.hpp>
@@ -80,30 +81,62 @@ public:
         REQUIRE(result.data().isSensitive());
     }
 
+    void testErrorPurgesInputAndAllowsReuse() {
+        auto testTerminal = createTerminal();
+        auto editor = ReadSecret::create(testTerminal.terminal);
+        const auto loop = erbsland::event::EventLoop::create();
+        testTerminal.backend->_isInteractive = false;
+        auto completed = false;
+        loop->invoke([&]() -> void {
+            editor->events()
+                .onError([&](const erbsland::err::RuntimeError &) -> void {
+                    REQUIRE_EQUAL(testTerminal.backend->_purgeCount, 2);
+                    REQUIRE_FALSE(editor->isActive());
+                    testTerminal.backend->_isInteractive = true;
+                    testTerminal.backend->_readKeyResults.push(Key{U'z'});
+                    testTerminal.backend->_readKeyResults.push(Key::Enter);
+                    editor->start();
+                })
+                .onResult([&](ReadLineResult result) -> void {
+                    completed = result.isCommitted() && result.data().isSensitive() && result.data() == "z"_el;
+                });
+            editor->start();
+        });
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE(completed);
+        REQUIRE_EQUAL(testTerminal.backend->_purgeCount, 4);
+    }
+
     void testCursorDeletionAndCancellation() {
         auto testTerminal = createTerminal();
         auto editor = ReadSecret::create(testTerminal.terminal);
-        editor->start();
+        const auto loop = erbsland::event::EventLoop::create();
         for (const auto key : {Key{U'a'}, Key{U'b'}, Key{U'c'}, Key{Key::Left}, Key{Key::Backspace}, Key{Key::Enter}}) {
             testTerminal.backend->_readKeyResults.push(key);
-            const auto result = editor->update();
-            if (key == Key::Enter) {
-                const auto actual = result.data();
-                REQUIRE(result.isCommitted());
-                REQUIRE_EQUAL(actual, erbsland::text::String{"ac"});
-                REQUIRE(actual.isSensitive());
-            }
         }
-        editor->stop();
-
-        editor->start();
-        testTerminal.backend->_readKeyResults.push(Key{U'x'});
-        static_cast<void>(editor->update());
-        testTerminal.backend->_readKeyResults.push(Key::Escape);
-        const auto cancelled = editor->update();
-        REQUIRE(cancelled.isCancelled());
-        REQUIRE(cancelled.data().isEmpty());
-        editor->stop();
+        auto calls = 0;
+        loop->invoke([&]() -> void {
+            editor->events().onResult([&](ReadLineResult result) -> void {
+                REQUIRE_FALSE(editor->isActive());
+                ++calls;
+                if (calls == 1) {
+                    REQUIRE(result.isCommitted());
+                    REQUIRE_EQUAL(result.data(), "ac"_el);
+                    REQUIRE(result.data().isSensitive());
+                    testTerminal.backend->_readKeyResults.push(Key{U'x'});
+                    testTerminal.backend->_readKeyResults.push(Key::Escape);
+                    editor->start();
+                } else {
+                    REQUIRE(result.isCancelled());
+                    REQUIRE(result.data().isEmpty());
+                }
+            });
+            editor->start();
+        });
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE_EQUAL(calls, 2);
+        REQUIRE_EQUAL(testTerminal.backend->_purgeCount, 4);
+        REQUIRE_EQUAL(testTerminal.backend->output().find("ac"), std::string::npos);
     }
 
     SKIP_BY_DEFAULT()

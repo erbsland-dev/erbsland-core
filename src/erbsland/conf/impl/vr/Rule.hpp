@@ -40,7 +40,9 @@ public: // public interface
     [[nodiscard]] auto title() const -> text::String override { return _title; }
     [[nodiscard]] auto description() const -> text::String override { return _description; }
     [[nodiscard]] auto hasDefault() const -> bool override { return _defaultValue != nullptr; }
-    [[nodiscard]] auto hasCustomError() const -> bool override { return !_errorMessage.isEmpty(); }
+    [[nodiscard]] auto hasCustomError() const -> bool override {
+        return !_errorMessage.isEmpty() && !_errorMessage.isSensitive();
+    }
     [[nodiscard]] auto customError() const -> text::String override { return _errorMessage; }
     [[nodiscard]] auto constraints() const -> std::vector<vr::ConstraintPtr> override {
         std::vector<vr::ConstraintPtr> result;

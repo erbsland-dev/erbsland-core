@@ -11,6 +11,8 @@
 #include "../LogManagerStatistics.hpp"
 #include "../LogStream_fwd.hpp"
 
+#include "../../event/EventCallback.hpp"
+#include "../../event/EventTarget_fwd.hpp"
 #include "../../event/EventThread_fwd.hpp"
 
 #include <atomic>
@@ -36,6 +38,13 @@ private:
         LogEntryConstPtr entry;                             ///< Immutable producer-created entry.
         ActiveLogConfigurationConstPtr activeConfiguration; ///< Configuration used during delivery.
         unit::ByteCount byteSize;                           ///< Bytes charged against the queue limit.
+    };
+
+    /// Completion ordered after a fixed count of accepted entries.
+    /// @tested{LogCoreTest}
+    struct FlushRequest final {
+        uint64_t through;              ///< Accepted entry count under the queue lock.
+        event::EventCallback complete; ///< Wake a waiter or queue a reserved continuation.
     };
 
 public:
@@ -77,6 +86,12 @@ public:
     void pause() noexcept;
     /// Resume queue draining.
     void resume() noexcept;
+    /// Flush through the current queue position and wait for completion.
+    void flush();
+    /// Flush through the current queue position asynchronously.
+    /// @param target Event loop for completion.
+    /// @param callback Completion to queue.
+    void flushAsync(const event::EventTargetPtr &target, event::EventCallback callback);
     /// Drain within the configured deadline and stop the worker.
     void shutdown() noexcept;
     /// Read current manager counters and queue usage.
@@ -99,6 +114,15 @@ private:
     [[nodiscard]] auto pressureReached() const noexcept -> bool;
     /// Schedule one worker drain operation while holding the manager mutex.
     void scheduleLocked() noexcept;
+    /// Capture the queue position and schedule completion.
+    /// @param synchronous Whether the caller waits for the worker.
+    /// @param complete Internal operation that signals the caller.
+    void requestFlush(bool synchronous, event::EventCallback complete);
+    /// Test for work that can run under the current pause policy.
+    [[nodiscard]] auto needsDrainLocked() const noexcept -> bool;
+    /// Flush each writer on the worker and count operational failures.
+    /// @param writers Distinct writers to flush.
+    void flushWriters(const std::vector<LogWriterPtr> &writers) noexcept;
     /// Process queued entries on the private event worker.
     void drain();
     /// Format and deliver one same-configuration batch.
@@ -124,6 +148,7 @@ private:
     mutable std::mutex _mutex;                           ///< Protects queue, configuration, and worker state.
     std::condition_variable _condition;                  ///< Signals processing, reconfiguration, and shutdown state.
     std::deque<QueuedEntry> _queue;                      ///< Bounded FIFO of entries awaiting delivery.
+    std::deque<FlushRequest> _flushRequests;             ///< Ordered separately from capacity-limited entries.
     unit::ByteCount _queuedBytes;                        ///< Bytes currently charged to the queue.
     ActiveLogConfigurationConstPtr _activeConfiguration; ///< Immutable runtime data used for logging.
     std::vector<LogWriterBinding> _persistentWriters;    ///< Bindings retained across configuration replacement.

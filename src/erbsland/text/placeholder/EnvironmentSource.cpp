@@ -10,6 +10,7 @@
 #include "../StringFormat.hpp"
 #include "../StringTransformations.hpp"
 
+#include "../../re/RegEx.hpp"
 #include "../../system/EnvironmentVariables.hpp"
 #include "../../unit/ItemCount.hpp"
 
@@ -17,7 +18,12 @@ namespace erbsland::text::placeholder {
 
 using namespace literals;
 
-EnvironmentSource::EnvironmentSource(const String &name) : _name{name.isEmpty() ? "env"_el : name} {
+EnvironmentSource::EnvironmentSource(const String &name, re::ConstRegExPtr secretNamePattern) :
+    _name{name.isEmpty() ? "env"_el : name}, _secretNamePattern{std::move(secretNamePattern)} {
+    if (!_secretNamePattern) {
+        static const auto pattern = re::RegEx::compile("(?i)secret|key|pw|password|passwd|passphrase|token"_el);
+        _secretNamePattern = pattern;
+    }
 }
 
 auto EnvironmentSource::sourceNames() const -> StringList {
@@ -35,14 +41,18 @@ auto EnvironmentSource::validate(const String &, const String &parameter) -> boo
 
 auto EnvironmentSource::resolve(const String &, const String &parameter) -> String {
     const auto parameters = parseParameters(parameter);
-    const auto value = system::EnvironmentVariables{}.get(parameters.variableName);
+    const bool isSecret = _secretNamePattern->findFirst(parameters.variableName) != nullptr;
+    auto value = system::EnvironmentVariables{}.get(parameters.variableName);
     if (!value.has_value()) {
         if (parameters.isRequired) {
             throw ReplacerError{
                 ReplacerErrorCategory::ValueNotFound,
                 StringFormat{"Required environment variable is not set: {}"_el}.build(parameters.variableName)};
         }
-        return "undefined"_el;
+        value = "undefined"_el;
+    }
+    if (isSecret) {
+        value->markAsSensitive();
     }
     if (parameters.isUnsafeRaw) {
         return *value;

@@ -137,7 +137,8 @@ public:
         REQUIRE(marked.replaced(CpRange{CpIndex{}, CpCount::one()}, "S"_el).isSensitive());
         REQUIRE(marked.toEscaped(EscapeFormat::Json).isSensitive());
         REQUIRE(marked.toSafeString(CpCount{100U}).isSensitive());
-        REQUIRE(StringFormat{"{}"_el}.build(marked).isSensitive());
+        REQUIRE_EQUAL(StringFormat{"{}"_el}.build(marked), "***"_el);
+        REQUIRE(StringFormat{"{:text:expose-sensitive}"_el}.build(marked).isSensitive());
         REQUIRE(StringEncoder{marked}.encode(StringEncoding::Utf8).isSensitive());
 
         auto ordinary = StringEditor{"prefix"_el};

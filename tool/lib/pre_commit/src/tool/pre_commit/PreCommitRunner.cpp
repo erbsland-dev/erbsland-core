@@ -6,6 +6,7 @@
 #include "impl/TaskLogWriter.hpp"
 
 #include <erbsland/ApplicationError.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/ElapsedTimer.hpp>
 #include <erbsland/LogManager.hpp>
 #include <erbsland/PlainTextRenderer.hpp>
@@ -44,7 +45,8 @@ auto PreCommitRunner::run(const el::List<frame::PreCommitTaskPtr> &tasks) const 
             }
         } catch (const el::RuntimeError &error) {
             diagnostic = error.diagnostic();
-            diagnosticText = el::PlainTextRenderer{diagnostic->toTextDocument()}.build();
+            diagnosticText =
+                el::PlainTextRenderer{diagnostic->toTextDocument(el::DiagnosticPolicy::potentiallyStored())}.build();
             success = false;
             stream->error(diagnosticText);
         }

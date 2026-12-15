@@ -35,6 +35,7 @@
 #include "../time/TimeDelta_fwd.hpp"
 #include "../unit/ExitCode.hpp"
 
+#include <exception>
 #include <memory>
 
 namespace erbsland::core {
@@ -225,6 +226,16 @@ public: // terminal access
     [[nodiscard]] auto systemOutputStyle() const noexcept -> const cterm::TerminalDocumentStyle &;
     /// Set the style used for application-rendered system output.
     void setSystemOutputStyle(cterm::TerminalDocumentStyle style) noexcept;
+
+public: // error reporting
+    /// Render an exception and its causes, then flush the current standard error destination.
+    /// @param error The caught exception.
+    /// @throws err::RuntimeError If rendering or writing fails.
+    void reportError(const std::exception &error);
+    /// Render a captured exception and its causes, then flush the current standard error destination.
+    /// @param error The captured exception, or an empty pointer for a missing exception.
+    /// @throws err::RuntimeError If rendering or writing fails.
+    void reportError(const std::exception_ptr &error);
 
 public: // event system
     /// Access the target interface of the main event loop.

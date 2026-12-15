@@ -14,6 +14,7 @@
 #include <erbsland/PathWalkOptions.hpp>
 #include <erbsland/PathWalkStatus.hpp>
 #include <erbsland/StringFormat.hpp>
+#include <erbsland/StringJoins.hpp>
 #include <erbsland/Subprocess.hpp>
 #include <erbsland/SubprocessOptions.hpp>
 #include <erbsland/SubprocessOutputMode.hpp>
@@ -53,9 +54,9 @@ auto PackagePlatform::windowsDependencies(
     }
     run(cmake,
         StringList{
-            StringFormat{"-DPACKAGE_EXECUTABLE={}"_el}.build(executable.toString()),
-            StringFormat{"-DPACKAGE_DEPENDENCY_OUTPUT={}"_el}.build(output.toString()),
-            StringFormat{"-DPACKAGE_LIBRARY_DIRECTORIES={}"_el}.build(paths.join(";"_el)),
+            join("-DPACKAGE_EXECUTABLE="_el, executable.toString()),
+            join("-DPACKAGE_DEPENDENCY_OUTPUT="_el, output.toString()),
+            join("-DPACKAGE_LIBRARY_DIRECTORIES="_el, paths.join(";"_el)),
             "-P"_el,
             (Path{ERBSLAND_CORE_PACKAGE_SCRIPT_DIR} / "windows-dependencies.cmake"_el).toString()});
     auto result = std::vector<Path>{};
@@ -76,8 +77,8 @@ void PackagePlatform::fixMacBundle(const Path &cmake, const Path &bundle, const 
     }
     run(cmake,
         StringList{
-            StringFormat{"-DPACKAGE_BUNDLE={}"_el}.build(bundle.toString()),
-            StringFormat{"-DPACKAGE_LIBRARY_DIRECTORIES={}"_el}.build(paths.join(";"_el)),
+            join("-DPACKAGE_BUNDLE="_el, bundle.toString()),
+            join("-DPACKAGE_LIBRARY_DIRECTORIES="_el, paths.join(";"_el)),
             "-P"_el,
             (Path{ERBSLAND_CORE_PACKAGE_SCRIPT_DIR} / "mac-fixup.cmake"_el).toString()});
 }

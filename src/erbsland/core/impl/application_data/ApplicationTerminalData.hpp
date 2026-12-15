@@ -28,13 +28,14 @@ public:
     void setSystemOutputStyle(cterm::TerminalDocumentStyle style) noexcept;
     /// Render a system-output document to the best available target.
     void renderSystemOutput(const text::TextDocument &document);
+    /// Write the document to the destination selected by the reporter.
+    void renderToOutput(const text::TextDocument &document, const stream::TextOutputStreamPtr &output);
     /// Flush output, restore the terminal, and release redirection state.
     void cleanup() noexcept;
 
 private:
-    /// Select the standard output stream for a plain-text document.
-    [[nodiscard]] static auto plainSystemOutputStream(const text::TextDocument &document)
-        -> stream::TextOutputStreamPtr;
+    /// Render with the selected terminal's document style and output guard.
+    void renderToTerminal(const text::TextDocument &document, cterm::Terminal &terminal);
 
 private:
     bool _isEnabled{false};                                   ///< Whether terminal integration is enabled.

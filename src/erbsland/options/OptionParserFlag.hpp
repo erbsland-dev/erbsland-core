@@ -16,7 +16,8 @@ enum class OptionParserFlag : uint8_t {
     NoHelpDetails = 1U << 2U,                   ///< Disable detailed help and treat `--help` as a pure flag.
     ErrorOnEmptyRequiredPositionals = 1U << 3U, ///< Report missing required positional arguments on an empty command.
     ErrorOnMissingModule = 1U << 4U,            ///< Report a missing module instead of displaying the module overview.
-    All = 0b1'1111U,                            ///< All flags.
+    BackslashEscapes = 1U << 5U, ///< Escape the next character outside single quotes in raw command lines.
+    All = 0b11'1111U,            ///< All flags.
 };
 
 /// A set of command-line parser flags.

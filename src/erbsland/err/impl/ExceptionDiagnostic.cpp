@@ -5,6 +5,7 @@
 #include "../ErrorDocumentBuilder.hpp"
 
 #include "../../i18n/DisplayText.hpp"
+#include "../../text/impl/SensitiveMask.hpp"
 #include "../../text/Literals.hpp"
 #include "../../text/StringEditor.hpp"
 #include "../../text/TextDocument.hpp"
@@ -22,7 +23,8 @@ using text::StringEditor;
 using text::TextDocument;
 using text::TextNodeType;
 
-ExceptionDiagnostic::ExceptionDiagnostic(String message) noexcept : _message{std::move(message)} {
+ExceptionDiagnostic::ExceptionDiagnostic(String message) noexcept :
+    _message{text::impl::maskSensitive(std::move(message))} {
 }
 
 auto ExceptionDiagnostic::setSourceName(String sourceName) noexcept -> ExceptionDiagnostic & {
@@ -41,7 +43,11 @@ auto ExceptionDiagnostic::setLocation(unit::CodeLocation location) noexcept -> E
 }
 
 auto ExceptionDiagnostic::appendField(String label, String value, String style) -> ExceptionDiagnostic & {
-    _fields.append(Field{std::move(label), std::move(value), std::move(style)});
+    _fields.append(
+        Field{
+            text::impl::maskSensitive(std::move(label)),
+            text::impl::maskSensitive(std::move(value)),
+            std::move(style)});
     return *this;
 }
 
@@ -57,14 +63,12 @@ auto ExceptionDiagnostic::location() const noexcept -> unit::CodeLocation {
     return _location;
 }
 
-auto ExceptionDiagnostic::toString() const noexcept -> String {
+auto ExceptionDiagnostic::toString(DiagnosticPolicy) const noexcept -> String {
     return _message;
 }
 
-auto ExceptionDiagnostic::toTextDocument() const -> TextDocument {
-
-    auto builder = ErrorDocumentBuilder{
-        _message.isEmpty() ? i18n::displayText("exception_without_diagnostic_text"_el) : _message, {}};
+void ExceptionDiagnostic::buildDocument(ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_message.isEmpty() ? i18n::displayText("exception_without_diagnostic_text"_el) : _message);
     if (!_fields.isEmpty()) {
         auto list = builder.root()->add(TextNodeType::FieldList);
         for (const auto &field : _fields) {
@@ -93,7 +97,6 @@ auto ExceptionDiagnostic::toTextDocument() const -> TextDocument {
             }
         }
     }
-    return builder.takeDocument();
 }
 
 }

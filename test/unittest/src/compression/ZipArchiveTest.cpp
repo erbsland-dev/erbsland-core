@@ -11,6 +11,7 @@
 #include <erbsland/ByteWriter.hpp>
 #include <erbsland/compression/zip/impl/ZipTools.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/InputStreamSettings.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/LogicFailure.hpp>
@@ -454,12 +455,24 @@ public:
             REQUIRE(false);
         } catch (const el::compression::zip::ZipError &error) {
             REQUIRE(error.hasCause());
-            const auto rendered = el::err::DiagnosticHelper{error}.toDocument().toString();
+            const auto rendered =
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
             REQUIRE(rendered.contains("ZIP archive could not be committed"_el));
             REQUIRE(rendered.contains("Validating the replacement"_el));
             REQUIRE_EQUAL(error.context().destinationPath(), destination);
-            REQUIRE(rendered.contains("archive.zip"_el));
             REQUIRE(rendered.contains("destination must be absent or a regular file"_el));
+
+            // The generated temporary directory name marks the complete path string as sensitive.
+            REQUIRE(destination.toString().isSensitive());
+            REQUIRE_FALSE(rendered.contains("archive.zip"_el));
+            REQUIRE(rendered.contains("***"_el));
+
+            auto context = error.context();
+            context.setDestinationPath(el::path::Path{"archive.zip"_el});
+            const auto publicError = el::compression::zip::ZipError{context, error.cause()};
+            const auto report =
+                el::err::DiagnosticHelper{publicError}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
+            REQUIRE(report.contains("archive.zip"_el));
         }
         REQUIRE(destination.info().isDirectory());
     }

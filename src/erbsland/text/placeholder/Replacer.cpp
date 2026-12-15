@@ -67,8 +67,8 @@ auto Replacer::filter(const String &name) const -> FilterPtr {
     return _registry.filter(impl::normalizeName(name));
 }
 
-void Replacer::addEnvironmentSource(const String &name) {
-    addSource(std::make_shared<EnvironmentSource>(name));
+void Replacer::addEnvironmentSource(const String &name, re::ConstRegExPtr secretNamePattern) {
+    addSource(std::make_shared<EnvironmentSource>(name, std::move(secretNamePattern)));
 }
 
 void Replacer::setVariableSource(StringMap<String> variables, const String &name) {

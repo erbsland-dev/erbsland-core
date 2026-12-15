@@ -67,6 +67,9 @@ public:
     /// @return `true` if interactive terminal features such as resize and cursor control are available.
     [[nodiscard]] virtual auto isInteractive() const noexcept -> bool = 0;
 
+    /// Test whether output goes to an interactive terminal, including when rendering is emulated.
+    [[nodiscard]] virtual auto hasInteractiveOutput() const noexcept -> bool { return isInteractive(); }
+
     /// Detect the current terminal screen size.
     ///
     /// This method is invoked by `Terminal::initializeScreen()` and `Terminal::testScreenSize()`

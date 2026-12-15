@@ -30,7 +30,7 @@ static_assert(std::is_move_constructible_v<standard_streams_io::SensitiveInputTo
 static_assert(!std::is_copy_constructible_v<standard_streams_io::SensitiveInputScope>);
 static_assert(std::is_move_constructible_v<standard_streams_io::SensitiveInputScope>);
 
-TESTED_TARGETS(stdIn stdOut stdErr)
+TESTED_TARGETS(stdIn stdOut stdErr stdErrTarget)
 class StandardStreamsTest final : public el::UnitTest {
     class MemoryTextInputStream final : public el::stream::TextInputStream {
     public:
@@ -161,6 +161,35 @@ public:
 
         redirect.reset();
         REQUIRE_FALSE(redirect.isActive());
+    }
+
+    void testErrorTargetStaysBoundAcrossRedirects() {
+        const auto capture = el::stream::AnyStringBuilderStream::create();
+        const auto nested = el::stream::AnyStringBuilderStream::create();
+        const auto redirectOutput = el::stream::redirectStdOut(capture);
+        const auto redirectError = el::stream::redirectStdErr(stdOut());
+        const auto selected = el::stream::stdErrTarget();
+        REQUIRE(selected == capture);
+        {
+            const auto redirect = el::stream::redirectStdOut(nested);
+            REQUIRE(el::stream::stdErrTarget() == nested);
+            selected->write("first"_el);
+            stdErr()->write("second"_el);
+        }
+        REQUIRE(el::stream::stdErrTarget() == capture);
+        REQUIRE_EQUAL(capture->toU8String(), "first"_el);
+        REQUIRE_EQUAL(nested->toU8String(), "second"_el);
+    }
+
+    void testCyclicRedirectsLeaveTheTargetUnchanged() {
+        const auto capture = el::stream::AnyStringBuilderStream::create();
+        const auto redirectOutput = el::stream::redirectStdOut(capture);
+        const auto redirectError = el::stream::redirectStdErr(stdOut());
+        REQUIRE_THROWS(el::stream::redirectStdOut(stdErr()));
+        REQUIRE_THROWS(el::stream::redirectStandardStreams(stdErr(), stdOut()));
+        REQUIRE(el::stream::stdErrTarget() == capture);
+        stdErr()->write("still bound"_el);
+        REQUIRE_EQUAL(capture->toU8String(), "still bound"_el);
     }
 
     void testNestedRedirectsRestorePreviousTargets() {

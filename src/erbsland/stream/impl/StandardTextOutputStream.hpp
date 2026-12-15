@@ -29,6 +29,7 @@ public:
     auto operator=(StandardTextOutputStream &&) -> StandardTextOutputStream & = delete;
 
 public: // implement TextOutputStream
+    [[nodiscard]] auto isInteractive() const noexcept -> bool override;
     [[nodiscard]] auto encoding() const noexcept -> text::StringEncoding override;
     [[nodiscard]] auto effectiveEncoding() const noexcept -> text::StringEncoding override;
     [[nodiscard]] auto outputSettings() const noexcept -> const OutputStreamSettings & override;

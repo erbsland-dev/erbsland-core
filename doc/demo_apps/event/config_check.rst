@@ -52,7 +52,7 @@ Each queued callback performs this real operation:
     :files: ../../../demos/event/apps/ConfigCheck/example-files/server.elcl ../../../demos/event/apps/ConfigCheck/example-files/worker.elcl
     :exec: event/config_check server.elcl worker.elcl
     :show-cmd-line:
-    :sha256: 736dc0cc0b599203cae95faf3504dec565d0c77a8cd624eb1891287b0a340eab
+    :sha256: 558796e28343b9065aab13f7c216c1af8d4987f5e67825af4805756822a6d02e
 
 .. code-block:: cpp
 
@@ -93,7 +93,7 @@ The worker uses ``Store`` so failure of one input does not prevent checks of ind
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigCheckApp.cpp
     :show: a:batch(+0,+4)
-    :sha256: 4f712054a6f3b4d4a68ed934e7886919006d088443ba034e13884c7e964d4324
+    :sha256: e50b6001964089d81d44d2615643476a021662e21c023834caa88a2de142ee29
 
 .. code-block:: cpp
 
@@ -112,7 +112,7 @@ There are no external producers or asynchronous parser completions to wait for:
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigurationBatch.cpp
     :show: f:ConfigurationBatch::schedule
-    :sha256: 327c52cdfe28ca67d12ddba867f539aad55ed7acdd2b15049c71c22b831a3916
+    :sha256: ca7d595a02a6f154355fe222129af36e56a1fd041a75b4fb27be81661e320ec3
 
 .. code-block:: cpp
 
@@ -136,8 +136,9 @@ Reporting Every Failed File
 ===========================
 
 After joining, main removes errors from the worker in capture order.
-``DiagnosticHelper`` preserves source context and nested causes; ``PlainTextRenderer`` produces diagnostics suitable for
-both a terminal and redirected build logs:
+``reportError()`` sends each captured exception and its causes to the same destination as other application errors.
+Interactive reports can show the original source line, while redirected build logs retain the location and omit the
+line.
 
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigCheckApp.cpp
@@ -146,18 +147,16 @@ both a terminal and redirected build logs:
     :exec: event/config_check server.elcl {file:none} worker.elcl
     :exec-exit-code: 1
     :show-cmd-line:
-    :sha256: 02c9c1237af5a5d410b0cd84f975a383452557adcb9ccc8935be161cdf868709
+    :sha256: 14cab93a1ebd462ac27bc7dd87321b516f6479579c7299d6af92fb0e15511019
 
 .. code-block:: cpp
 
     auto ConfigCheckApp::reportFailures(el::EventLoop &loop) -> el::ItemCount {
         auto failures = el::ItemCount{};
         while (const auto error = loop.takeError()) {
-            const auto document = el::DiagnosticHelper::documentFromError(error);
-            el::stream::stdErr()->writeLine(el::PlainTextRenderer{document}.build());
+            reportError(error);
             ++failures;
         }
-        el::stream::stdErr()->flush();
         return failures;
     }
 
@@ -170,10 +169,14 @@ both a terminal and redirected build logs:
     .. erbsland-ansi::
         :escape-char: ␛
 
-        ␛[0mError: Reading the Configuration Failed
+        ␛[0m
+          Error: Reading the Configuration Failed
+
           The source path is no regular file.
+
         Error Source:
           Path: missing-file.txt
+
         Configuration Error Details:
           category: IO
         OK  server.elcl
@@ -205,7 +208,7 @@ The batch therefore installs a custom handler when the requested limit is positi
     :exec: event/config_check --max-errors 1 server.elcl {file:none} worker.elcl
     :exec-exit-code: 1
     :show-cmd-line:
-    :sha256: 3eb65b5b8b7b567f8ddf56b70e153cdc2c754fc34f7a94605c99b92dce568554
+    :sha256: 3785fdee15dd271ead9e0189a144552227eead97de68f9313aee5cec2dcd67b6
 
 .. code-block:: cpp
 
@@ -231,10 +234,14 @@ The batch therefore installs a custom handler when the requested limit is positi
     .. erbsland-ansi::
         :escape-char: ␛
 
-        ␛[0mError: Reading the Configuration Failed
+        ␛[0m
+          Error: Reading the Configuration Failed
+
           The source path is no regular file.
+
         Error Source:
           Path: missing-file.txt
+
         Configuration Error Details:
           category: IO
         OK  server.elcl

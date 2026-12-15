@@ -49,6 +49,7 @@ struct LegacyFormatSpec final {
 /// Named text format specification.
 /// @tested{U8FormatTest}
 struct NamedTextFormatSpec final {
+    bool exposeSensitive{false};                       ///< Allow sensitive content in this field.
     NamedLayoutSpec layout;                            ///< The output layout.
     std::optional<unit::CpCount> maximum{};            ///< The optional source code-point maximum.
     std::optional<EscapeFormat> escapeFormat{};        ///< The optional escape format.
@@ -79,6 +80,7 @@ struct NamedBooleanFormatSpec final {
 /// Named byte-block format specification.
 /// @tested{U8FormatTest}
 struct NamedBytesFormatSpec final {
+    bool exposeSensitive{false};                          ///< Allow sensitive content in this field.
     bool separator{false};                                ///< Whether bytes are separated.
     unit::ByteCount maximum{unit::ByteCount::infinite()}; ///< The maximum output item count.
     TruncateMode truncateMode{TruncateMode::End};         ///< The truncation mode.

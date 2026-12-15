@@ -5,6 +5,7 @@
 
 #include "../../core/ApplicationTestScope.hpp"
 
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/re/RegExError.hpp>
 #include <erbsland/re/StdFormat.hpp>
@@ -74,13 +75,16 @@ public:
 
         REQUIRE(diagnostic);
         REQUIRE_EQUAL(diagnostic->location().position(), el::unit::CpIndex{3U});
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "Replacement expression is invalid"));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "A closing brace has no matching opening brace."));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "category"));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "Format"));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "Line"));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "Column"));
-        WITH_CONTEXT(requireContains(diagnostic->toString(), "Position"));
+        WITH_CONTEXT(requireContains(
+            diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "Replacement expression is invalid"));
+        WITH_CONTEXT(requireContains(
+            diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()),
+            "A closing brace has no matching opening brace."));
+        WITH_CONTEXT(requireContains(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "category"));
+        WITH_CONTEXT(requireContains(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "Format"));
+        WITH_CONTEXT(requireContains(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "Line"));
+        WITH_CONTEXT(requireContains(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "Column"));
+        WITH_CONTEXT(requireContains(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored()), "Position"));
     }
 
     void testPlainStringUsesConciseSingleLineFormat() {

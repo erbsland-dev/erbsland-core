@@ -97,7 +97,7 @@ public:
         }
     }
 
-    void testConfigurationCopiesKeepSensitivityButSecretRemainsRuleBased() {
+    void testConfigurationTreatsSensitiveTextAsSecretWithoutASchema() {
         auto applicationScope = ApplicationTestScope<>();
         applicationScope.app().cryptologyConfiguration().setProtectedDataMode(ProtectedDataMode::InternalOnly);
         const auto backend = std::make_shared<MockSecureStorageBackend>();
@@ -113,22 +113,23 @@ public:
         auto value = document->value("credentials.value"_el);
         REQUIRE_EQUAL(value->asText(), "before example value after"_el);
         REQUIRE(value->asText().isSensitive());
-        REQUIRE_FALSE(value->isSecret());
+        REQUIRE(value->isSecret());
         const auto internal = std::dynamic_pointer_cast<el::conf::impl::Value>(value);
         REQUIRE(internal != nullptr);
-        REQUIRE(internal->deepCopy()->asText().isSensitive());
+        REQUIRE(internal->deepCopy()->isSecret());
         auto rulesParser = el::conf::Parser{};
         const auto rules = el::conf::vr::Rules::createFromDocument(
-            rulesParser.parseTextOrThrow("[credentials.value]\ntype: \"text\"\nis_secret: yes\n"_el));
+            rulesParser.parseTextOrThrow("[credentials.value]\ntype: \"text\"\nis_secret: no\n"_el));
         rules->validate(document, 1);
         REQUIRE(value->isSecret());
-        const auto rejectingRules = el::conf::vr::Rules::createFromDocument(rulesParser.parseTextOrThrow(
-            "[credentials.value]\ntype: \"text\"\nis_secret: yes\nchars: \"digits\"\n"_el));
+        const auto rejectingRules = el::conf::vr::Rules::createFromDocument(
+            rulesParser.parseTextOrThrow("[credentials.value]\ntype: \"text\"\nis_secret: no\nchars: \"digits\"\n"_el));
         try {
             rejectingRules->validate(document, 1);
             REQUIRE(false);
         } catch (const el::conf::ConfError &error) {
-            REQUIRE_FALSE(error.context().codeSnippet().has_value());
+            REQUIRE_FALSE(error.description().contains("\"b\""_el));
+            REQUIRE(error.description().contains("in a secret value"_el));
             REQUIRE_FALSE(error.reason().contains("example value"_el));
         }
     }

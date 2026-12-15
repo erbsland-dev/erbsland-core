@@ -5,16 +5,14 @@
 #include "Constraint.hpp"
 #include "ConstraintHandlerContext.hpp"
 #include "KeyConstraint_fwd.hpp"
-
-#include <vector>
+#include "RulePath.hpp"
 
 namespace erbsland::conf::impl {
 
 /// Constraint that requires references to configured key paths.
 class KeyConstraint final : public Constraint {
 public:
-    using KeyReference = NamePath;
-    using KeyReferences = std::vector<KeyReference>;
+    using KeyReferences = RulePathList;
 
 public:
     /// Create a constraint that requires key references.

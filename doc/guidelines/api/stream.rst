@@ -106,6 +106,7 @@ Write Patterns
     o.print/printLine(arguments) -> StreamWriteStatus // atomically accept formatted output
     o.endianness()/setEndianness(value) // inspect or configure integer byte order
     o.encoding() -> text::StringEncoding // inspect output encoding
+    o.isInteractive() -> bool // check whether a text output stream writes to an interactive terminal
 
 Temporary File Commit Patterns
 ==============================
@@ -131,6 +132,7 @@ Standard Stream Patterns
 
     stdIn() -> TextInputStreamPtr // access the process standard-input proxy
     stdOut()/stdErr() -> TextOutputStreamPtr // access process standard-output proxies
+    stdErrTarget() -> TextOutputStreamPtr // keep the resolved error target for one report
     redirectStd❮Target❯(stream) -> StandardStreamRedirect // replace one standard target for a scope
     redirectStandardStreams(output, error) -> StandardStreamRedirect // replace both output targets for a scope
     o.isActive() -> bool // test whether a redirect is active

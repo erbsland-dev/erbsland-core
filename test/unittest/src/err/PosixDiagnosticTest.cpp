@@ -3,6 +3,7 @@
 
 #include "../core/ApplicationTestScope.hpp"
 
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/PlatformError.hpp>
 #include <erbsland/StringConverter.hpp>
@@ -41,7 +42,10 @@ public:
             el::system::PlatformErrorCategory::ResourceBusy);
         const auto error = el::system::PlatformError{"Native lookup failed"_el, context};
         REQUIRE_EQUAL(error.context(), context);
-        const auto text = el::text::StringConverter{error.diagnostic()->toTextDocument().toString()}.toStdString();
+        const auto text =
+            el::text::StringConverter{
+                error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString()}
+                .toStdString();
         const auto lookupFailedPosition = text.find("Native lookup failed");
         const auto errnoPosition = text.find("errno");
         REQUIRE_NOT_EQUAL(lookupFailedPosition, std::string::npos);

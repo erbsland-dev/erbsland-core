@@ -13,6 +13,7 @@
 #include "../Options_fwd.hpp"
 #include "../OptionSet_fwd.hpp"
 
+#include "../../err/ErrorDocumentBuilder.hpp"
 #include "../../text/String.hpp"
 #include "../../text/TextDocument.hpp"
 #include "../../text/TextNode_fwd.hpp"
@@ -52,7 +53,7 @@ public:
     /// Build the application version document.
     [[nodiscard]] auto versionDocument(const text::String &moduleName) const -> text::TextDocument;
     /// Build an option error document.
-    [[nodiscard]] auto errorDocument(const OptionErrorContext &errorContext) const -> text::TextDocument;
+    void buildErrorDocument(err::ErrorDocumentBuilder &builder, const OptionErrorContext &errorContext) const;
 
 private:
     static constexpr auto cMaximumArgumentLines = unit::LineCount{12U};

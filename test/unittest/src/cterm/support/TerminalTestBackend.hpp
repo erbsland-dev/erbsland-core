@@ -68,6 +68,7 @@ public: // implement Backend
         _setInputModeCallCount += 1;
         _inputMode = mode;
     }
+    void purgePendingInput() noexcept override { ++_purgeCount; }
     /// Record a key-read request and return its configured result.
     [[nodiscard]] auto readKey(const erbsland::time::Milliseconds timeout = {}) -> Key override {
         _readKeyCallCount += 1;
@@ -145,6 +146,7 @@ public:
     int _emitFlushCallCount = 0;
     int _clearScreenCallCount = 0;
     int _setInputModeCallCount = 0;
+    int _purgeCount = 0;
     int _readKeyCallCount = 0;
     int _waitForKeyCallCount = 0;
     int _readLineCallCount = 0;

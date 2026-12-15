@@ -39,7 +39,7 @@ auto StreamErrorContext::setHelp(String help) noexcept -> StreamErrorContext & {
 }
 
 auto StreamErrorContext::setPath(String path) noexcept -> StreamErrorContext & {
-    _path = std::move(path);
+    _path = path.isSensitive() ? String{} : std::move(path);
     return *this;
 }
 

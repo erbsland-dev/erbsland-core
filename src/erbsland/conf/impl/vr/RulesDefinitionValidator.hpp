@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Rule.hpp"
+#include "RulePath.hpp"
 
 #include <unordered_set>
 #include <vector>
@@ -53,7 +54,7 @@ private:
     /// Validate key definitions and publish list and entry-relative paths after successful resolution.
     static void testKeyDefinitionPlacement(const RulePtr &rule);
     /// Test one key definition.
-    static void validateKeyReference(const RulePtr &rule, const NamePath &keyReference);
+    static void validateKeyReference(const RulePtr &rule, const RulePath &keyReference);
     /// Test the key references.
     static void testKeyReferences(const RulePtr &rule);
     /// Resolve all possible types of one component of a key definition.
@@ -63,7 +64,7 @@ private:
     static void testDependencyDefinition(const RulePtr &rule);
     /// Resolve a relative value path and check ancestors below its owning rule.
     /// List-entry crossings are forbidden; the owning rule cannot supply optionality.
-    static void validateDependencyPath(const RulePtr &rule, const NamePath &dependencyPath);
+    static void validateDependencyPath(const RulePtr &rule, const RulePath &dependencyPath);
     /// Test if a rule is optional.
     [[nodiscard]] static auto isRuleOptional(const RulePtr &rule) -> bool;
 

@@ -115,6 +115,8 @@ target_sources(erbsland-core PRIVATE
         ReadLine.hpp
         ReadLine_fwd.hpp
         ReadLineDisplayStyle.hpp
+        ReadLineEventEditor.cpp
+        ReadLineEventEditor.hpp
         ReadLineOptions.cpp
         ReadLineOptions.hpp
         ReadLineResult.hpp

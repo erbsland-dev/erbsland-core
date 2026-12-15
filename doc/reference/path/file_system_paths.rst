@@ -252,6 +252,7 @@ optional explicit help.
 It can carry source and target paths plus an immutable platform context without creating a duplicate nested error.
 Source-only diagnostics render ``path``; copy, move, and rename diagnostics can render ``source path`` and
 ``target path``.
+The context omits each path whose text is marked sensitive.
 Path fields appear below a ``Paths`` section, while native codes and messages appear below ``Platform Error``.
 Keeping the two groups explicit makes their independently aligned labels unambiguous and separates user-correctable
 operation values from platform-specific implementation details.

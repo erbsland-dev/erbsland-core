@@ -11,6 +11,10 @@ using namespace text;
 StandardStreamProxy::StandardStreamProxy(const StandardStreamSlot slot) : _slot{slot} {
 }
 
+auto StandardStreamProxy::isInteractive() const noexcept -> bool {
+    return target()->isInteractive();
+}
+
 auto StandardStreamProxy::encoding() const noexcept -> StringEncoding {
     return StringEncoding::Utf8;
 }

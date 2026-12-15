@@ -33,6 +33,8 @@ public:
     ~TextOutputStream() override = default;
 
 public: // accessors
+    /// Test whether this destination displays text on an interactive terminal.
+    [[nodiscard]] virtual auto isInteractive() const noexcept -> bool { return false; }
     /// Get the encoding configured for the stream.
     [[nodiscard]] virtual auto encoding() const noexcept -> text::StringEncoding = 0;
     /// Get the effective encoding used by the stream.

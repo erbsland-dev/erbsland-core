@@ -97,27 +97,25 @@ without nesting a second cause.
 Rendering Stream Error Diagnostics
 ==================================
 
-Use ``diagnostic()`` or :cpp:class:`DiagnosticHelper <erbsland::err::DiagnosticHelper>` to transform the exception into
-the same renderer-neutral document used by application errors.
-This keeps terminal output, logs, and graphical reporting consistent.
+Use ``application().reportError(error)`` to display a caught stream error with its context and causes.
+The application uses the current standard error destination and its configured output style.
+For a custom document, see :doc:`/topics/err/diagnostics`.
 
 .. erbsland-demo::
     :source: stream/StreamErrors/ReportDiagnostic.cpp
     :exec: stream/stream_errors --demo ReportDiagnostic
-    :sha256: 4f8ec0419668e5d50dd3dd00982583d1ec514a0913aecb078983192533ae0187
+    :sha256: 92c1e196318ecc0f30b6cfeea64ce1433b6d91db27f79fccbc3433f551b9b719
 
 .. code-block:: cpp
 
-    /// Convert a stream exception into the common diagnostic document used by logs and user interfaces.
-    /// This avoids constructing a second message and preserves the original stream-domain context.
+    /// Report a stream failure with its original context and any nested causes.
     void reportDiagnostic() {
         auto output = ScriptedByteOutputStream{};
         output.setFailure(true);
         try {
             output.flush();
         } catch (const el::StreamError &error) {
-            const auto document = el::DiagnosticHelper{error}.toDocument();
-            el::io::printLine(document.toString());
+            el::application().reportError(error);
         }
     }
 
@@ -126,7 +124,9 @@ This keeps terminal output, logs, and graphical reporting consistent.
     .. erbsland-ansi::
         :escape-char: ␛
 
-        ␛[0mError: Failed to flush the scripted stream.
+        ␛[0m
+          Error: Failed to flush the scripted stream.
+
           The simulated recorder failed.␛[0m
 
 .. erbsland-demo-end::

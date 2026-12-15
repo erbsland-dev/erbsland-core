@@ -5,6 +5,7 @@
 #include <erbsland/cterm/BlockString.hpp>
 #include <erbsland/cterm/BlockStringEditor.hpp>
 #include <erbsland/cterm/TerminalDocumentRenderer.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/EventTarget.hpp>
 #include <erbsland/StringFormat.hpp>
 #include <erbsland/StringJoins.hpp>
@@ -179,7 +180,11 @@ void TaskDisplay::message(const el::LogEntry &entry) {
 
 void TaskDisplay::diagnostic(const el::Diagnostic &diagnostic) {
     const auto guard = _terminal->synchronizeOutput();
-    el::cterm::TerminalDocumentRenderer{}.renderTo(*_terminal, diagnostic.toTextDocument());
+    el::cterm::TerminalDocumentRenderer{}.renderTo(
+        *_terminal,
+        diagnostic.toTextDocument(
+            _terminal->hasInteractiveOutput() ? el::DiagnosticPolicy::interactive()
+                                              : el::DiagnosticPolicy::potentiallyStored()));
     _terminal->setStyle(_originalStyle);
 }
 

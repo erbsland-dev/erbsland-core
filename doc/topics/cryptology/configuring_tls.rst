@@ -263,8 +263,8 @@ Passwords keep their exact text, including whitespace and an existing empty valu
 A missing item or failed retrieval is an error, rather than an empty password.
 The returned text uses sensitive storage, which helps erase library-owned copies when they are released.
 The TLS validation rules also mark the password fields as secret.
-For your own configuration fields, add secret annotations to their validation rules: a placeholder alone does not set
-:cpp:func:`Value::isSecret() <erbsland::conf::Value::isSecret>`.
+A secure-storage replacement makes the receiving text value secret even before validation.
+Annotate credential fields in your schema to cover passwords supplied as literals as well.
 See :doc:`/topics/security/about_sensitive_strings_and_byte_blocks` for the scope of memory cleanup.
 
 Reloading Profiles Together

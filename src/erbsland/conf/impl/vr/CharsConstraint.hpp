@@ -40,7 +40,7 @@ private:
     static void parseParenRange(const std::vector<text::Char> &cps, const text::String &rawText, text::CharSet &out);
 
     /// Parse a bracket list: [abc] — each inner character must be unique
-    static void parseBracketList(const std::vector<text::Char> &cps, text::CharSet &out);
+    static void parseBracketList(const std::vector<text::Char> &cps, bool isSensitive, text::CharSet &out);
 
     /// Try to match a named range; returns true if a known name was appended to out
     [[nodiscard]] static auto tryAppendNamedRange(

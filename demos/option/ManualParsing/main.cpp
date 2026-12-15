@@ -8,6 +8,7 @@
 #include <erbsland/ByteIntegerAccess.hpp>
 #include <erbsland/CommandLineArguments.hpp>
 #include <erbsland/conf/Integer.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/ExitCode.hpp>
 #include <erbsland/ItemCount.hpp>
 #include <erbsland/Literals.hpp>
@@ -74,7 +75,9 @@ auto manualParsing() -> el::ExitCode {
         } else if (result.status() == el::OptionResultStatus::DisplayVersion) {
             el::io::printLine(manager.versionDocument(result.values()->moduleName()).toString());
         } else if (result.errorContext().has_value()) {
-            el::io::printLine(manager.errorDocument(result.errorContext().value()).toString());
+            el::io::printLine(
+                manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::from(el::stdOut()))
+                    .toString());
         }
         return el::ExitCode::failure();
     }

@@ -13,6 +13,7 @@
 #include <erbsland/conf/StdFormat.hpp>
 #include <erbsland/conf/vr/Rules.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/StringConverter.hpp>
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringTransformations.hpp>
@@ -34,7 +35,9 @@ public:
     el::text::String lastError;  ///< The most recent diagnostic text.
 
     /// Store a configuration error as diagnostic text.
-    void setLastError(const ConfError &error) { lastError = el::err::DiagnosticHelper{error}.toDocument().toString(); }
+    void setLastError(const ConfError &error) {
+        lastError = el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
+    }
 
     void setUp() override {
         _applicationScope = std::make_unique<ApplicationTestScope<>>();

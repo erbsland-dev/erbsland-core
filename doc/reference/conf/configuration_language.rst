@@ -423,7 +423,8 @@ any available code location, name path, file path, and source excerpt.
 
 The exception reason and ``what()`` text are the short title.
 Use the diagnostic interface when presenting an error to a user; its structured text document contains the description
-and every available context field.
+and the available location metadata.
+Source excerpts are included for interactive output.
 Path, stream, and decoding failures remain attached as causes and are rendered by
 :cpp:class:`erbsland::err::DiagnosticHelper <erbsland::err::DiagnosticHelper>`.
 The diagnostic's ``toString()`` method renders the same text document through

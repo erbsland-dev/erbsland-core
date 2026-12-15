@@ -32,6 +32,7 @@ Secondary Types
     OutOfRangeError, NotFoundError // recoverable numeric bounds and absent key/name errors
     OverflowError, ParseError // representation and text-parsing failures
     ErrorDocumentBuilder // shared builder for consistently styled error documents
+    DiagnosticPolicy // explicit disclosure rules for one destination
     DiagnosticHelper // adapter from exceptions and cause chains to diagnostic documents
     ❮domain❯::❮Type❯Error // recoverable domain error, derived from RuntimeError
     ❮domain❯::❮Type❯Failure // fatal domain failure, derived from LogicFailure
@@ -57,7 +58,20 @@ Exception Patterns
     o.cause() -> std::exception_ptr // access the chained diagnostic cause
     o.toString() -> text::String // local display text for one exception
     o.diagnostic() -> DiagnosticConstPtr // abstract diagnostic for one exception
-    o.toTextDocument() -> text::TextDocument // render one diagnostic using application display texts
+
+Diagnostic Patterns
+===================
+
+.. code-block:: text
+
+    T::from(output) -> DiagnosticPolicy // select the policy for a text output stream
+    T::interactive() -> DiagnosticPolicy // allow original source excerpts on a terminal
+    T::potentiallyStored() -> DiagnosticPolicy // omit excerpts for redirected or retained output
+    o.toTextDocument(policy) -> text::TextDocument // build a single diagnostic
+    o.toString(policy) -> text::String // render a single diagnostic
+    o.buildDocument(builder) // override to supply domain details
+    o.toDocument(policy) -> text::TextDocument // include all causes with the same policy
+    T::documentFromError(errorPtr, policy) -> text::TextDocument // report a captured exception
 
 Error Context Patterns
 ======================

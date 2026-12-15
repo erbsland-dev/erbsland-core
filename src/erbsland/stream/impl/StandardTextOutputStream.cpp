@@ -33,6 +33,10 @@ StandardTextOutputStream::StandardTextOutputStream(NativeOutputStreamPtr nativeO
     }
 }
 
+auto StandardTextOutputStream::isInteractive() const noexcept -> bool {
+    return _data->native->isInteractive();
+}
+
 auto StandardTextOutputStream::createErrorContext() const noexcept -> StreamErrorContext {
     return _data->native->createErrorContext();
 }

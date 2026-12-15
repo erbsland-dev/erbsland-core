@@ -54,6 +54,10 @@ WindowsNativeOperation::~WindowsNativeOperation() {
     _stream.finishOperation(_threadHandle);
 }
 
+auto WindowsNativeStream::isInteractive() const noexcept -> bool {
+    return _isConsole && _handle.load() != nullptr;
+}
+
 auto WindowsNativeStream::initialFileSize() const noexcept -> unit::ByteCount {
     return _initialFileSize;
 }
@@ -349,6 +353,10 @@ void WindowsNativeStream::finishOperation(const WindowsNativeHandle threadHandle
     }
 }
 
+auto standardOutputsShareDevice() noexcept -> bool {
+    return GetStdHandle(STD_OUTPUT_HANDLE) == GetStdHandle(STD_ERROR_HANDLE);
+}
+
 auto createNativeStandardOutputStream(const NativeStandardStream stream) -> NativeOutputStreamPtr {
     switch (stream) {
     case NativeStandardStream::Out:
@@ -361,10 +369,10 @@ auto createNativeStandardOutputStream(const NativeStandardStream stream) -> Nati
         "The requested Windows standard stream is not supported."_el}};
 }
 
-auto createNativeStandardInputStream() -> ByteInputStreamPtr {
+auto createNativeStandardInputStream(const InputStreamSettings &settings) -> ByteInputStreamPtr {
     return std::make_shared<BufferedByteInputStream>(
         std::make_shared<WindowsNativeStream>(GetStdHandle(STD_INPUT_HANDLE), NativeStreamOwnership::Borrowed),
-        InputStreamSettings{},
+        settings,
         true);
 }
 

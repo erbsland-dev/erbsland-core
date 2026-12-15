@@ -38,6 +38,7 @@ public:
 public: // implements NativeOutputStream
     using StreamErrorSource::throwError;
 
+    [[nodiscard]] auto isInteractive() const noexcept -> bool override;
     void writeBytes(std::span<const char> bytes) override;
     void flush() override;
     [[nodiscard]] auto createErrorContext() const noexcept -> StreamErrorContext override;

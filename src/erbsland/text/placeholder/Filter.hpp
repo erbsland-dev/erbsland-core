@@ -22,6 +22,7 @@ public:
     /// @return A non-empty list of unique regular ELCL names.
     [[nodiscard]] virtual auto filterNames() const -> StringList = 0;
     /// Apply a filter to a placeholder value.
+    /// Keep resolved secrets out of failure messages and causes.
     /// @param filterName The normalized, case-insensitive filter name.
     /// @param parameter The decoded, case-preserving filter parameter.
     /// @param value The value from the source or preceding filter.

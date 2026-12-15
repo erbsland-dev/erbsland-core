@@ -55,7 +55,7 @@ Formatting and Parsing Types
 
 .. code-block:: text
 
-    StringFormat, U8Format, U16Format, U32Format // typed formatters for each output width
+    StringFormat, U8Format, U16Format, U32Format // mask marked strings and bytes unless a field uses expose-sensitive
     FormatArgument, FormatArgumentKind, FormatAs // erased arguments and text formatting adapters
     BooleanFormat, ByteFormat, IntegerFormat, FloatFormat // scalar formatting policies
     IntegerParseOptions, FloatParseOptions // numeric parsing policies
@@ -311,7 +311,8 @@ Placeholder Patterns
     o.setNameSeparator(text)/setEscapeMode(mode) -> ReplacerOptions& // configure parameters and escaping
     o.addSource/removeSource(source)/source(name) // manage and find source providers
     o.addFilter/removeFilter(filter)/filter(name) // manage and find filter providers
-    o.addEnvironmentSource([name])/setVariableSource(variables[, name])/addTextFilters() // register built-ins
+    o.addEnvironmentSource([name[, secretNamePattern]]) // register an environment provider
+    o.setVariableSource(variables[, name])/addTextFilters() // register variables and filters
     o.validate(text) -> bool // check expression and provider parameter validity
     o.validateOrThrow(text) // report invalid syntax or parameters
     o.replace(text)/replaceOrThrow(text) -> String // tolerant or strict substitution

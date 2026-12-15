@@ -4,7 +4,7 @@
 
 namespace demo {
 
-/// Supply business work and a reporting destination when adapting this template.
+/// Supply business work when adapting this template.
 class Application final : public CustomErrorApplication {
 public:
     using CustomErrorApplication::CustomErrorApplication;
@@ -12,9 +12,6 @@ public:
 protected: // implement CustomErrorApplication
     void startWork() override {
         // Start your operations here; connect their terminal outcomes to quit().
-    }
-    void reportFailure([[maybe_unused]] const el::TextDocument &document) override {
-        // Deliver the complete document to your chosen reporting destination.
     }
 };
 

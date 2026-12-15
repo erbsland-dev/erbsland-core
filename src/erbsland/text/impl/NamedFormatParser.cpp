@@ -119,6 +119,7 @@ auto NamedFormatParser::namedKeyFormat() -> const named_key::Format & {
         {"cap"_el, static_cast<int>(Option::Capitalization)},
         {"separator"_el, static_cast<int>(Option::Separator)},
         {"sep"_el, static_cast<int>(Option::Separator)},
+        {"expose-sensitive"_el, static_cast<int>(Option::ExposeSensitive)},
         {"truncate"_el, static_cast<int>(Option::Truncate)},
         {"tr"_el, static_cast<int>(Option::Truncate)},
     }};
@@ -150,7 +151,8 @@ auto NamedFormatParser::isAllowed(const Option option, const NamedFormatDomain d
     switch (domain) {
     case NamedFormatDomain::Text:
         return option == Option::Width || option == Option::Alignment || option == Option::Fill ||
-            option == Option::Maximum || option == Option::Escape || option == Option::EscapeAmount;
+            option == Option::Maximum || option == Option::Escape || option == Option::EscapeAmount ||
+            option == Option::ExposeSensitive;
     case NamedFormatDomain::Number:
         return option == Option::Width || option == Option::Alignment || option == Option::Fill ||
             option == Option::Base || option == Option::Decimal || option == Option::Hexadecimal ||
@@ -161,7 +163,8 @@ auto NamedFormatParser::isAllowed(const Option option, const NamedFormatDomain d
         return option == Option::Width || option == Option::Alignment || option == Option::Fill ||
             option == Option::Style || option == Option::Capitalization;
     case NamedFormatDomain::Bytes:
-        return option == Option::Separator || option == Option::Maximum || option == Option::Truncate;
+        return option == Option::Separator || option == Option::Maximum || option == Option::Truncate ||
+            option == Option::ExposeSensitive;
     }
     return false;
 }
@@ -268,6 +271,14 @@ void NamedFormatParser::parseOption(const Option option, const named_key::Entry 
         break;
     case Option::Separator:
         parseSeparator();
+        break;
+    case Option::ExposeSensitive:
+        requireKeyWithoutValue();
+        if (_domain == NamedFormatDomain::Text) {
+            std::get<NamedTextFormatSpec>(_spec).exposeSensitive = true;
+        } else {
+            std::get<NamedBytesFormatSpec>(_spec).exposeSensitive = true;
+        }
         break;
     case Option::Truncate:
         parseTruncate();

@@ -19,6 +19,14 @@ Use :cpp:func:`erbsland::stream::InputStream::isReady <erbsland::stream::InputSt
 back pressure for up to the configured timeout.
 Fully blocking behavior belongs in caller code as a loop over these bounded operations.
 
+Text output streams expose ``isInteractive()``.
+The standard output and error proxies delegate this check to their current destination.
+Files, pipes, and in-memory builders return false.
+For a custom diagnostic report, acquire ``stdErrTarget()`` once, pass it to ``DiagnosticPolicy::from()``, and write and
+flush through that same stream.
+Subsequent Core redirects affect the proxy while this pointer retains the selected destination.
+See :doc:`/topics/err/diagnostics`.
+
 File Positioning
 ================
 
@@ -37,12 +45,7 @@ A file smaller than one buffer therefore needs only one worker submission, inclu
 Pipes and devices still publish each native read immediately, and all callers retain bounded waits.
 Read-ahead storage is allocated as needed; larger files keep the double-buffer pipeline.
 
-Streams opened for regular files support optional byte positioning unless the output file was opened in append mode.
-``ByteBlockInputStream`` also supports positioning and exposes a retained copy-on-write byte block through immediate
-bounded reads.
-Check :cpp:func:`erbsland::stream::StreamPositioning::supportsPositioning <erbsland::stream::StreamPositioning::supportsPositioning>` before using the positioning methods.
-Pipes, terminals, standard-stream proxies, append-only output streams, and in-memory text builders do not promise this
-capability.
+Streams opened for regular files support optional byte positioning unless the output file was opened in append mode. ``ByteBlockInputStream`` also supports positioning and exposes a retained copy-on-write byte block through immediate bounded reads. Check :cpp:func:`erbsland::stream::StreamPositioning::supportsPositioning <erbsland::stream::StreamPositioning::supportsPositioning>` before using the positioning methods. Pipes, terminals, standard-stream proxies, append-only output streams, and in-memory text builders do not promise this capability.
 
 The :cpp:func:`erbsland::stream::StreamPositioning::position <erbsland::stream::StreamPositioning::position>` method
 returns a logical encoded-byte position.
@@ -197,6 +200,7 @@ available.
 The title states what failed and the description explains why it failed.
 Stream wrappers delegate error-context creation to their backing stream, so errors such as a text-decoding positioning
 failure retain the path of the file-backed stream.
+The context omits paths marked sensitive.
 Native operating-system details are embedded directly in the context, keeping diagnostics flat instead of creating a
 nested platform-error cause.
 
@@ -249,6 +253,8 @@ Interface
 .. doxygenfunction:: erbsland::stream::stdOut() -> TextOutputStreamPtr
 
 .. doxygenfunction:: erbsland::stream::stdErr() -> TextOutputStreamPtr
+
+.. doxygenfunction:: erbsland::stream::stdErrTarget() -> TextOutputStreamPtr
 
 .. doxygenfunction:: erbsland::stream::redirectStdIn(TextInputStreamPtr input) -> StandardStreamRedirect
 

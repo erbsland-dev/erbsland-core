@@ -12,6 +12,7 @@
     single: OptionValues
     single: Application; Command Line Options
     single: Help Output; Command Line Options
+    single: Command Line Options; Interactive Commands
 
 .. _options-overview:
 
@@ -19,105 +20,49 @@
 Options System Overview
 ***********************
 
-This page gives you a practical overview of the command line options system in Erbsland Core.
-You will learn how to register options, how parsing works, how to structure larger option surfaces with sets and
-modules, and how parsed values, help output, version output, and errors are handled.
+A command needs to tell people which arguments it accepts, check what they enter and give your code values it can work
+with.
+You can describe an option once and use that definition for all three purposes.
+The same definitions work at program startup and each time someone enters a command at an interactive prompt.
 
-The option system is designed for small tools as well as larger command-line applications.
-A tiny program can register a few options directly on :cpp:class:`Options <erbsland::options::Options>`.
-A larger application can let each component return an :cpp:class:`OptionSet <erbsland::options::OptionSet>`.
-A command-style tool can use :cpp:class:`OptionModule <erbsland::options::OptionModule>` to model subcommands such as
-``scan``, ``render``, or ``publish``.
-All of these definitions are parsed by :cpp:class:`OptionManager <erbsland::options::OptionManager>` and produce an
-:cpp:class:`OptionValues <erbsland::options::OptionValues>` object.
+From Option Definitions to Values
+=================================
 
-How the Pieces Fit Together
-===========================
+The root of your command line is an :cpp:class:`Options <erbsland::options::Options>` object.
+For a small tool you can register :doc:`individual options <options>` directly on it.
+Each definition describes the names people can type, the kind of value you expect and the help text they will see.
 
-At startup, an application builds an option definition tree.
-The root object is :cpp:class:`Options <erbsland::options::Options>`.
-It owns built-in ``-h``, ``--help``, and ``--version`` options, global option sets, and optional modules.
+As your program grows, each component can contribute an :cpp:class:`OptionSet <erbsland::options::OptionSet>` with its
+own definitions and validation.
+If the executable offers several commands, an :cpp:class:`OptionModule <erbsland::options::OptionModule>` groups the
+sets for one command.
+Global sets remain available to every command.
+See :doc:`option_sets` for component callbacks and :doc:`option_modules` for dispatching commands.
 
-Parsing then follows this sequence:
+The :cpp:class:`OptionManager <erbsland::options::OptionManager>` applies the active definitions to the arguments.
+It converts values, fills in defaults, checks required arguments and runs validators.
+On success, :cpp:class:`OptionValues <erbsland::options::OptionValues>` gives you typed access to the result.
+The short name, long name and any lookup alias refer to the same value.
+A lookup alias lets your code keep a familiar name even when the spelling on the command line changes.
 
-* The executable path from ``argv[0]`` is stored for usage text.
-* If modules are registered, the first command-line argument must select one of them, except for root ``--help`` and
-  ``--version``.
-* The active option sets are collected from the root and, if selected, the module.
-* Pre-parsing callbacks may adjust option definitions before command-line values are read.
-* Options and positional arguments are parsed, defaults are applied, required options are checked, validators run, and
-  post-parsing callbacks are called.
-* On success, :cpp:class:`OptionValues <erbsland::options::OptionValues>` stores the parsed values under every accepted
-  option name and lookup alias.
+Parsing at Application Startup
+==============================
 
-:cpp:class:`Application <erbsland::core::Application>` wraps this flow for normal command-line tools.
-It calls ``registerCommandLineOptions()``, parses the command line, displays help/version/error output when needed, and
-then calls ``handleCommandLineOptions(values)`` and your application ``main()`` only after parsing succeeds.
-Use :cpp:class:`OptionManager <erbsland::options::OptionManager>` directly when you need to handle the result yourself.
+In a :doc:`procedural application <../core/procedural_applications>`,
+:cpp:class:`Application <erbsland::core::Application>` manages the parser for you.
+Set the program name and version in ``initialize()`` and describe the arguments in ``registerCommandLineOptions()``.
+The application can then answer help and version requests and report invalid input before starting any work.
 
-Command Line Syntax
-===================
+Once parsing succeeds, you can read the :doc:`parsed values <option_values>` from
+:cpp:func:`optionValues() <erbsland::core::Application::optionValues>` in ``main()``.
+If several parts of the program need the same setup, you can prepare them earlier in ``handleCommandLineOptions()``.
+Help, version output, the module overview and parsing errors all skip this setup and the main operation.
 
-The parser accepts a small, predictable command-line grammar.
-Long option names are case-insensitive and use ``--name`` or ``--name=value``.
-Short option names are case-sensitive and use ``-n`` or ``-n=value``.
-Short flags may be grouped, so ``-abc`` is equivalent to ``-a -b -c`` when all three options are flags.
+.. erbsland-in-practice-begin:: Configuring a Spectrometer Measurement
 
-Values can follow an option as the next argument or be attached with ``=``.
-Use the attached form for values that start with a dash, for example ``--count=-1``.
-Separate values beginning with ``-`` are rejected even if they were quoted in the shell, because quoting information is
-not present in ``argv``.
-Flags are valueless and may repeat as occurrence counters.
-Boolean options accept the ASCII-case-insensitive ELCL literals ``true``, ``on``, ``yes``, ``enabled``, ``false``,
-``off``, ``no``, and ``disabled``.
-Named scalar value options with :cpp:enumerator:`OptionFlag::AcceptAsFlag <erbsland::options::OptionFlag::AcceptAsFlag>`
-may also occur bare.
-The argument ``--`` stops option parsing; all later arguments are treated as positional values.
-The built-in ``-h``, ``--help[=<name>]``, and ``--version`` requests stop normal parsing before user callbacks are
-called.
-Use the attached ``--help=<name>`` form for detailed option help.
-Applications that need one of these names for their own protocol can disable the help or version request individually
-with :cpp:enum:`OptionParserFlag <erbsland::options::OptionParserFlag>` and then register an ordinary option under the
-released name:
-
-.. code-block:: cpp
-
-    options->setParserFlag(el::OptionParserFlag::DisableVersion);
-    options->addOption({"--version"_el, "language-version"_el})
-        .setType(el::OptionType::Text);
-
-Applications that only want ordinary help can reject detailed targets and treat help as a pure flag:
-
-.. code-block:: cpp
-
-    options->setParserFlag(el::OptionParserFlag::NoHelpDetails);
-
-Boolean options and ordinary flags are not affected by this setting.
-
-If modules are present, no ordinary options may appear before the module name.
-This makes module selection unambiguous:
-
-.. code-block:: text
-
-    forest-atlas --help
-    forest-atlas collect --sensor north route-a
-    forest-atlas publish --format atlas report-a
-
-Invoking a modular command without any arguments displays a reduced module overview before callbacks and validation.
-Set :cpp:enumerator:`OptionParserFlag::ErrorOnMissingModule <erbsland::options::OptionParserFlag::ErrorOnMissingModule>`
-to report a missing-module error instead.
-
-Using Application
-=================
-
-Use :cpp:class:`Application <erbsland::core::Application>` for regular executables.
-Override ``initialize()`` for application metadata and terminal setup, override ``registerCommandLineOptions()`` to
-register the command line interface, and use ``handleCommandLineOptions(values)`` for option-dependent validation and
-setup.
-A procedural ``main()`` can also read ``optionValues()`` while performing its synchronous work.
-Help, version output, module overview, and parsing errors skip ``handleCommandLineOptions(values)`` and ``main()``.
-When parsing fails, :cpp:class:`Application <erbsland::core::Application>` renders the diagnostic and exits with an
-error code.
+The operator chooses an instrument and names the sample to measure.
+The detector gain has a default, and taking a dark frame is optional.
+Compare the generated usage line with the definitions and the values printed by the last command.
 
 .. erbsland-demo::
     :source: option/ApplicationRegistration/main.cpp
@@ -234,28 +179,71 @@ error code.
 
 .. erbsland-demo-end::
 
-Using OptionManager Directly
-============================
+The help and version requests finish without taking a measurement.
+In the last invocation, ``--gain 4`` overrides the default of two.
+The sample comes from the positional argument, and the absent ``--dark-frame`` flag reads as false.
 
-:cpp:class:`OptionManager <erbsland::options::OptionManager>` is the lower-level parser and display orchestrator.
-It is the right tool when parsing does not belong to the global application lifecycle, when you are testing option
-definitions, or when your program needs custom routing for help and errors.
+.. erbsland-in-practice-end::
 
-Call :cpp:func:`parse() <erbsland::options::OptionManager::parse>` when you want an
-:cpp:class:`OptionResult <erbsland::options::OptionResult>` and will inspect the result status yourself.
-Call :cpp:func:`parseOrThrow() <erbsland::options::OptionManager::parseOrThrow>` when errors should become
-:cpp:class:`OptionError <erbsland::options::OptionError>` exceptions.
-Both methods can parse already converted :cpp:type:`CommandLineArguments <erbsland::core::CommandLineArguments>` or raw
-``argc`` /``argv`` pairs.
-The converted-list overloads require mutable lvalues because sensitive option values are replaced with five stars before
-parsing returns.
-When :cpp:class:`Application <erbsland::core::Application>` owns parsing, it also masks the borrowed native ``argv``
-buffers in place without changing their length.
+Command Line Syntax
+===================
+
+Long names such as ``--count`` are case-insensitive.
+Short names such as ``-n`` are case-sensitive.
+Both accept a separate value or a value attached with ``=``.
+When the value starts with a dash, attach it to the name as in ``--count=-1``.
+Quoting a separate ``-1`` in the shell still leaves the parser with an argument that begins with a dash.
+
+Flags take no value.
+You can group short flags as ``-abc`` and repeat a flag to count occurrences.
+A Boolean option takes an explicit value such as ``yes`` or ``no``.
+The other accepted pairs are ``true`` and ``false``, ``on`` and ``off``, and ``enabled`` and ``disabled``, regardless of
+ASCII letter case.
+A named scalar option with :cpp:enumerator:`OptionFlag::AcceptAsFlag <erbsland::options::OptionFlag::AcceptAsFlag>` can
+also appear without its value.
+
+Positional arguments take their meaning from their order.
+A standalone ``--`` ends option recognition so that even a filename starting with a dash can be a positional argument.
+If you offer modules, the module name comes before ordinary options.
+An empty command displays the module overview unless you select
+:cpp:enumerator:`OptionParserFlag::ErrorOnMissingModule <erbsland::options::OptionParserFlag::ErrorOnMissingModule>`.
+
+Help and Version Requests
+-------------------------
+
+The built-in ``-h``, ``--help`` and ``--version`` requests are available even before a module is selected.
+The attached form ``--help=<name>`` asks for details about one subject.
+The parser recognizes these requests before running the usual parsing callbacks.
+See :doc:`customizing_help_output` for ways to present the generated documents.
+
+If your command needs one of these names for its own arguments,
+:cpp:enum:`OptionParserFlag <erbsland::options::OptionParserFlag>` lets you disable the corresponding built-in
+request with ``DisableHelp`` or ``DisableVersion`` and register the name yourself.
+If you want general help only, ``NoHelpDetails`` makes ``--help`` a flag that rejects a target.
+
+Parsing Arguments in Your Own Code
+==================================
+
+A program that reads several commands needs to decide what happens after each one.
+You might display a diagnostic and ask for another command, or send help text to a different window.
+Calling :cpp:func:`OptionManager::parse() <erbsland::options::OptionManager::parse>` directly gives you an
+:cpp:class:`OptionResult <erbsland::options::OptionResult>` so you can make that decision.
+
+When the arguments are already separate, pass ``argc`` and ``argv`` or a mutable
+:cpp:type:`CommandLineArguments <erbsland::core::CommandLineArguments>` list.
+The first element is the executable path used in usage text.
+Check the result status before reading the values.
+A help or version request calls for a document, while a parsing error provides context for a diagnostic.
+
+.. erbsland-in-practice-begin:: Recording a Laboratory Note from an Argument List
+
+The notebook builds an argument list as it would arrive from the operating system.
+The entire note occupies one element even though it contains several words.
 
 .. erbsland-demo::
     :source: option/ManualParsing/main.cpp
     :exec: option/option_manual_parsing
-    :sha256: f31b5d753dd2d4195be27c2e339e9a4d090a0323e5ae3d76baba1e6bdb065e54
+    :sha256: a2442035ea3200fd2366323cf0b57265904f76a516d34b355aeee03e121436ee
 
 .. code-block:: cpp
 
@@ -295,7 +283,9 @@ buffers in place without changing their length.
             } else if (result.status() == el::OptionResultStatus::DisplayVersion) {
                 el::io::printLine(manager.versionDocument(result.values()->moduleName()).toString());
             } else if (result.errorContext().has_value()) {
-                el::io::printLine(manager.errorDocument(result.errorContext().value()).toString());
+                el::io::printLine(
+                    manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::from(el::stdOut()))
+                        .toString());
             }
             return el::ExitCode::failure();
         }
@@ -318,16 +308,69 @@ buffers in place without changing their length.
 
 .. erbsland-demo-end::
 
-Where to Go Next
-================
+The first element, ``fotometria``, identifies the program.
+The notebook retrieves the text by its alias ``note`` and reads the repetition count as an integer.
 
-The remaining topic pages focus on one concept at a time:
+.. erbsland-in-practice-end::
 
-* :doc:`options` explains individual option definitions, names, value types, choices, defaults, validation, flags, and
-  help visibility.
-* :doc:`option_sets` explains how larger applications let individual components provide their own options and
-  callbacks.
-* :doc:`option_modules` explains command-style tools where the first argument selects a module.
-* :doc:`option_values` explains the parsed value map returned by the parser.
-* :doc:`customizing_help_output` explains generated help documents, terminal rendering, custom styles, and display
-  wording.
+If the default output suits your application,
+:cpp:func:`parseOrThrow() <erbsland::options::OptionManager::parseOrThrow>` handles display requests and returns a null
+pointer for them.
+It returns the parsed values on success and displays a diagnostic before throwing
+:cpp:class:`OptionError <erbsland::options::OptionError>` on a parsing error.
+
+Parsing a Line from an Interactive Prompt
+-----------------------------------------
+
+At a :doc:`terminal prompt <../cterm/input>` you receive a single string.
+Pass just the arguments, without the executable name, to
+:cpp:func:`parseLine() <erbsland::options::OptionManager::parseLine>`.
+The manager uses the path supplied by :cpp:func:`setExecutablePath() <erbsland::options::Options::setExecutablePath>` or
+a previous call to ``parse()`` for usage text.
+You can handle the result just as you would for ``parse()``.
+If your program uses modules, the command name still belongs at the start of the line.
+
+Whitespace separates arguments outside single or double quotes.
+A pair of empty quotes supplies an empty argument.
+If someone leaves a quote open, the result reports a syntax error, so you can invite them to correct the line.
+
+.. erbsland-in-practice-begin:: Entering the Same Note at a Prompt
+
+The notebook can reuse its definitions and result handling.
+Only the way it receives the arguments changes.
+
+.. code-block:: cpp
+
+    auto manager = el::OptionManager{createManualOptions()};
+    manager.options()->setExecutablePath("fotometria"_el);
+    const auto result = manager.parseLine(R"(--note "Lectura estable en lámpara azul" --repeat=2)"_el);
+
+The quotation marks keep the note together.
+The three arguments are ``--note``, ``Lectura estable en lámpara azul`` and ``--repeat=2``.
+
+.. erbsland-in-practice-end::
+
+If you only need to split the line into words,
+:cpp:func:`OptionManager::tokenize() <erbsland::options::OptionManager::tokenize>` returns exactly the arguments present
+in the text.
+It skips option validation and throws ``OptionError`` on unfinished quoting or escaping.
+
+Backslashes are literal by default, which preserves paths entered at a prompt.
+To let a backslash escape the next character outside single quotes, enable
+:cpp:enumerator:`OptionParserFlag::BackslashEscapes <erbsland::options::OptionParserFlag::BackslashEscapes>`
+on the options root.
+``parseLine()`` follows that setting.
+For the same behavior when splitting a line yourself, pass the flags to ``tokenize()`` explicitly.
+Already separated arguments keep their backslashes.
+
+Handling Sensitive Arguments
+----------------------------
+
+When you declare an option as :cpp:enumerator:`SensitiveText <erbsland::options::OptionType::Type::SensitiveText>`, the
+parser replaces its value in a mutable argument list with five asterisks before returning.
+When ``Application`` owns parsing, it also masks the original native ``argv`` buffers in place, preserving their length.
+
+``parseLine()`` leaves your original text unchanged.
+If a command can contain a secret, keep that text out of logs and command history.
+A separate masked prompt with :cpp:class:`ReadSecret <erbsland::cterm::ReadSecret>` lets you ask for the secret without
+including it in the command at all.

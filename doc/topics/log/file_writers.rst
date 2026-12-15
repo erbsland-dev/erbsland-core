@@ -4,42 +4,39 @@
     single: Log Files; Append and Overwrite
     single: Log Files; Rotation
     single: Log Files; Retention
+    single: Log Files; Flushing
 
 *********************
 Writing Logs to Files
 *********************
 
-The ``LogWriter::createForFile()`` gives an application durable local history.
-A terminal tells the person who is watching what happens now; a log file lets someone return hours or days later and
-reconstruct what the process saw.
-That makes file logging useful for background services, desktop support logs, long-running tools, and any application
-where the interesting failure may be reported after the original process has already exited.
+When a problem is reported hours after it occurred, you may need the messages that led up to it as much as the error
+itself.
+A file writer keeps those messages available after the terminal closes.
+How much history you can recover depends on what happens when your application restarts, when the file grows and when
+older entries move into archives.
 
-A useful file writer has to do more than append text.
-It must decide what an existing file means at startup, keep growth bounded, preserve recognizable archive names, and
-recover when an external log collector moves or replaces the active file.
-Erbsland Core keeps those policies in :cpp:class:`FileLogWriterOptions <erbsland::log::FileLogWriterOptions>` so the
-writer can be configured as one coherent destination.
+Adding a File to Your Logging Configuration
+===========================================
 
-This page first builds a normal file route, then explains the required path and every file-writer option in detail.
-The line content itself comes from :cpp:class:`LogLineFormat <erbsland::log::LogLineFormat>`, while levels and paths are
-selected by the route described in :doc:`using_writers`.
-
-Add a File Writer to a Log Configuration
-========================================
-
-Begin with the active :cpp:class:`Path <erbsland::path::Path>` and use it to construct
+Choose a stable location for the active log, usually in the application's data directory or the service's state
+directory.
+Pass its nonempty :cpp:class:`Path <erbsland::path::Path>` to
 :cpp:class:`FileLogWriterOptions <erbsland::log::FileLogWriterOptions>`.
-Configure the policies needed by the application, pass the finished options to ``LogWriter::createForFile()``, and add
-the shared writer through
-:cpp:func:`addWriter() <erbsland::log::LogConfiguration::addWriter>`.
-The route filter can then restrict the file to selected levels or stream trees without changing the file options.
+If the working directory can change, resolve a relative path before you create the writer.
+The writer creates missing parent directories and opens the file on the first write.
 
-The following example uses temporary storage because a documentation demo must be safe to run repeatedly.
-A real application would normally choose a stable path from its application-data or service-state directory.
-The example uses a standalone manager so it can call :cpp:func:`shutdown() <erbsland::log::LogManager::shutdown>` and
-inspect the files immediately afterward.
-An :cpp:class:`Application <erbsland::core::Application>` shuts its own manager down automatically during cleanup.
+:cpp:func:`LogWriter::createForFile() <erbsland::log::LogWriter::createForFile>` turns the options into a writer
+that you can add to your configuration with :cpp:func:`addWriter() <erbsland::log::LogConfiguration::addWriter>`.
+The :doc:`route filter <using_writers>` determines which entries reach the file and the
+:doc:`line format <configuring_line_format>` determines what each line contains.
+The file options control how the writer manages the files on disk.
+
+.. erbsland-in-practice-begin:: Keeping a Small Expedition Journal
+
+The journal starts in a temporary directory so you can run the example repeatedly.
+A limit of just 150 bytes lets you see rotation after a few entries.
+The standalone manager shuts down before the application looks for the files.
 
 .. erbsland-demo::
     :source: log/LoggingTopics/FileWriters.cpp
@@ -94,39 +91,48 @@ An :cpp:class:`Application <erbsland::core::Application>` shuts its own manager 
 
 .. erbsland-demo-end::
 
-File Writer Path and Options
-============================
+The newest entries are in ``guild.log``.
+The writer moved earlier entries to ``guild.1.log`` in the same directory, keeping the file extension intact.
 
-Unlike the other file settings, the active path is required by the
-:cpp:class:`FileLogWriterOptions <erbsland::log::FileLogWriterOptions>` constructor and has no later setter.
-This keeps an options object from ever representing a file policy without a destination.
-The path must be nonempty; ``LogWriter::createForFile()`` validates it when constructed.
+.. erbsland-in-practice-end::
 
-The writer uses the path exactly as supplied.
-Resolve relative paths according to your application's path policy before building the options when the working
-directory is not a stable location.
-On the first write, the writer creates missing parent directories and opens the active file.
-Archive paths are derived from this same base path, retaining its parent directory and extension.
-For ``journal/guild.log``, size rotation produces names such as ``journal/guild.1.log`` rather than changing the
-extension to an archive-specific one.
+Reading a Log While the Application Runs
+----------------------------------------
 
-Choose Append or Overwrite for the First Open
-=============================================
+Log calls return while accepted messages may still be waiting to reach the file.
+If you need the latest entries for a diagnostic report, call
+:cpp:func:`flush() <erbsland::log::LogManager::flush>` on the manager before opening the log for reading.
+The manager processes entries accepted through that call and asks each active writer to flush before returning.
+The manager stays available for further messages.
 
-:cpp:func:`setMode() <erbsland::log::FileLogWriterOptions::setMode>` selects the
-:cpp:class:`LogFileMode <erbsland::log::LogFileMode>` used for the first successful open.
-:cpp:enumerator:`Append <erbsland::log::LogFileMode::Append>` is the default and preserves existing content before
-writing the new run beneath it.
-This is usually the right choice for a service log whose active file spans process restarts.
+On an event loop, :cpp:func:`flushAsync() <erbsland::log::LogManager::flushAsync>` lets you begin the report in a
+callback while the loop continues to handle other work.
+Keep the target loop running until the callback arrives.
+In either case, later entries can still change the file or cause rotation.
+If the report covers a period that spans a rotation, include the relevant archives too.
 
-:cpp:enumerator:`Overwrite <erbsland::log::LogFileMode::Overwrite>` replaces existing content on that first open.
-It suits per-run reports and temporary diagnostics where mixing two runs would be misleading.
-The distinction is intentionally limited to the first successful open of one writer.
-If the file later disappears or is replaced, recovery reopens it in append mode so an operational interruption cannot
-erase content produced since the current application started.
+When you need the finished files, :cpp:func:`shutdown() <erbsland::log::LogManager::shutdown>` ends logging and closes
+the writers.
+:cpp:class:`Application <erbsland::core::Application>` handles this for its own manager.
+If you own a standalone manager, shut it down before moving the completed files.
+Allow enough time for the queue to drain within the :doc:`shutdown deadline <configuring_manager_options>`.
 
-The demo prepares two files with text from an earlier run, then writes the same current entry with each mode.
-It checks the resulting content rather than relying on file sizes, making the behavioral difference explicit.
+Keeping or Replacing an Earlier Run
+===================================
+
+For a service, the last few entries before a restart often explain the first entries after it.
+The default mode, :cpp:enumerator:`Append <erbsland::log::LogFileMode::Value::Append>`, keeps both runs together.
+
+For a report that should describe only the current run, select
+:cpp:enumerator:`Overwrite <erbsland::log::LogFileMode::Value::Overwrite>` with
+:cpp:func:`setMode() <erbsland::log::FileLogWriterOptions::setMode>`.
+This replaces existing content on the first successful open.
+If the writer has to reopen the file later, it appends so you keep the entries already written during this run.
+
+.. erbsland-in-practice-begin:: Finding the Previous Run in Two Files
+
+Both files begin with the same line, ``Earlier run``.
+To compare the two modes, the example writes directly to each writer and closes it before checking the contents.
 
 .. erbsland-demo::
     :source: log/LoggingTopics/FileWriterOptions.cpp
@@ -174,31 +180,36 @@ It checks the resulting content rather than relying on file sizes, making the be
 
 .. erbsland-demo-end::
 
-Time-Based and Size-Based File Rotation
-=======================================
+Only the file opened with the default mode still contains the original line.
 
-:cpp:func:`setRotation() <erbsland::log::FileLogWriterOptions::setRotation>` chooses a
-:cpp:class:`LogFileRotation <erbsland::log::LogFileRotation>` policy.
-The default :cpp:enumerator:`None <erbsland::log::LogFileRotation::None>` leaves one active file in place indefinitely.
-This is simple, but it also leaves growth entirely to an external collector or storage policy.
+.. erbsland-in-practice-end::
 
-Three policies rotate on time boundaries.
-:cpp:enumerator:`Hourly <erbsland::log::LogFileRotation::Hourly>` uses the key ``YYYY-MM-DD-HH``,
-:cpp:enumerator:`Daily <erbsland::log::LogFileRotation::Daily>` uses ``YYYY-MM-DD``, and
-:cpp:enumerator:`Weekly <erbsland::log::LogFileRotation::Weekly>` uses the date of the week's starting day.
-The writer compares UTC timestamps stored in log entries, so its boundaries do not move with the host's local time or
-daylight-saving changes.
-When the first entry with a new key arrives, the old active file becomes the archive for its previous key and the new
-entry is written to a fresh active file.
+Choosing When to Rotate a Log
+=============================
 
-:cpp:enumerator:`Size <erbsland::log::LogFileRotation::Size>` instead compares the active byte count with the configured
-maximum before each write.
-It uses numbered archives: the previous active file becomes ``.1``, the previous ``.1`` becomes ``.2``, and so on up to
-the retention limit.
-The next section explains the threshold that drives this mode.
+Rotation moves the current contents to an archive and leaves the active path available for new entries.
+:cpp:func:`setRotation() <erbsland::log::FileLogWriterOptions::setRotation>` lets you organize archives by time or
+limit the size of each file.
+The default, :cpp:enumerator:`None <erbsland::log::LogFileRotation::Value::None>`, leaves the file in place.
+That suits short runs and deployments where an external collector already manages the log.
 
-This deterministic example sends entries from two UTC dates directly to a daily writer.
-The second entry rotates the first day's active file into ``guild.2026-09-01.log``.
+Finding Entries by Date
+-----------------------
+
+When you usually know when a problem occurred, a date in the archive name helps you find the right file.
+The writer uses the UTC timestamp of each entry, so a change in local daylight saving time leaves the boundaries
+unchanged.
+The first entry in a new period starts a fresh file.
+The archive takes its name from the previous period.
+
+:cpp:enumerator:`Hourly <erbsland::log::LogFileRotation::Value::Hourly>` adds ``YYYY-MM-DD-HH`` to the file stem,
+:cpp:enumerator:`Daily <erbsland::log::LogFileRotation::Value::Daily>` adds ``YYYY-MM-DD``, and
+:cpp:enumerator:`Weekly <erbsland::log::LogFileRotation::Value::Weekly>` uses the date of the week's first day.
+
+.. erbsland-in-practice-begin:: The First Entry After Midnight
+
+The journal receives one entry on the evening of September 1 and another the next morning.
+Supplying both timestamps directly lets you see a day change in one run.
 
 .. erbsland-demo::
     :source: log/LoggingTopics/FileWriterOptions.cpp
@@ -242,26 +253,28 @@ The second entry rotates the first day's active file into ``guild.2026-09-01.log
 
 .. erbsland-demo-end::
 
-Set the Byte Threshold for Size Rotation
-========================================
+The second entry goes into ``guild.log``.
+The date in ``guild.2026-09-01.log`` tells you where to look for the evening entry.
 
-:cpp:func:`setMaximumSize() <erbsland::log::FileLogWriterOptions::setMaximumSize>` supplies the
-:cpp:type:`ByteCount <erbsland::unit::ByteCount>` threshold used only when rotation is
-:cpp:enumerator:`Size <erbsland::log::LogFileRotation::Size>`.
-The default is 10 MiB, or 10,485,760 bytes.
-A zero threshold is invalid for size rotation and is rejected when the writer is constructed.
+.. erbsland-in-practice-end::
 
-The writer tracks the bytes already present after opening the file and adds the encoded length of every formatted line
-plus its line break.
-Before writing a new line, it rotates a nonempty active file if the complete new line would cross the threshold.
-It never splits a log line across files.
-Consequently, a single line larger than the configured maximum is still written intact to an empty active file; the
-maximum is a rotation boundary, not a producer-side message limit.
-Use :cpp:func:`setMaximumMessageBytes() <erbsland::log::LogManagerOptions::setMaximumMessageBytes>` when individual
-producer messages themselves must be bounded.
+Limiting the Size of Each File
+------------------------------
 
-Here, the first observation fits in a small active file and the second complete line would cross the limit, creating the
-first numbered archive.
+When disk space is the main constraint, :cpp:enumerator:`Size <erbsland::log::LogFileRotation::Value::Size>` rotates the
+active file before another complete line would take it over the limit.
+:cpp:func:`setMaximumSize() <erbsland::log::FileLogWriterOptions::setMaximumSize>` accepts a positive
+:cpp:type:`ByteCount <erbsland::unit::ByteCount>` and defaults to 10 MiB.
+The total includes any existing content, the formatted text and the line breaks.
+
+A single oversized line stays intact even if it fills more than the entire allowance for an empty file.
+If you also need to limit individual messages, see
+:cpp:func:`setMaximumMessageBytes() <erbsland::log::LogManagerOptions::setMaximumMessageBytes>`.
+
+.. erbsland-in-practice-begin:: Keeping Each Observation on One Line
+
+Each observation fits within 24 bytes on its own.
+Together they exceed the limit.
 
 .. erbsland-demo::
     :source: log/LoggingTopics/FileWriterOptions.cpp
@@ -297,28 +310,30 @@ first numbered archive.
 
 .. erbsland-demo-end::
 
-Rotated Archive Retention
-=========================
+The first observation is now in ``guild.1.log`` and the second starts a fresh ``guild.log``.
 
-:cpp:func:`setRetention() <erbsland::log::FileLogWriterOptions::setRetention>` sets how many rotated archives the
-writer retains.
+.. erbsland-in-practice-end::
+
+How Many Archives to Keep
+-------------------------
+
+:cpp:func:`setRetention() <erbsland::log::FileLogWriterOptions::setRetention>` controls the number of archives
+you keep in addition to the active file.
 The default is seven.
-The active file is not counted in this number, so a retention of two permits the active file plus two archives.
+A limit of zero discards the previous contents at each rotation.
 
-For size rotation, the writer manages numbered archives already present beside the active file.
-Each rotation shifts them toward larger numbers and removes anything beyond the limit.
-For hourly, daily, and weekly rotation, it tracks archives created during the current writer lifetime and removes the
-oldest tracked archive when the configured count is exceeded.
-Time-keyed archives that predate the current writer are not discovered and pruned automatically; use an external storage
-policy when retention must span process restarts.
+With size rotation, the most recent archive has the number ``1``.
+Each rotation moves the numbered archives up one place, replacing the oldest when the available places are full.
+These numbers let the writer continue the sequence across restarts.
 
-Zero is a valid retention count.
-With size rotation it removes the rotated active file instead of preserving an archive.
-With time rotation, the newly created time-keyed archive is removed as soon as the retention queue is enforced.
-Choose zero when rotation should bound the active file but historical files have no value.
+Time-based rotation counts only archives created during the lifetime of the writer.
+If you need to enforce an age or space limit across service restarts, arrange for an external cleanup policy to cover
+earlier dated archives.
 
-The following size-rotation demo performs enough writes to require three generations.
-With retention set to two, the first two numbered archives remain and ``guild.3.log`` does not.
+.. erbsland-in-practice-begin:: Keeping the Two Most Recent Archives
+
+The limit here leaves room for one entry per file.
+Four entries cause three rotations.
 
 .. erbsland-demo::
     :source: log/LoggingTopics/FileWriterOptions.cpp
@@ -360,43 +375,35 @@ With retention set to two, the first two numbered archives remain and ``guild.3.
 
 .. erbsland-demo-end::
 
-External File Replacement and Automatic Reopening
-=================================================
+The fourth entry is in the active file, the third in ``guild.1.log`` and the second in ``guild.2.log``.
+The first has already been discarded.
 
-Some deployments rotate logs outside the application.
-A collector may rename the active file and create a replacement at the configured path, or an administrator may remove
-and reconstruct its directory.
-Keeping the original open handle forever would send new entries into the moved file and leave the expected active path
-quiet.
+.. erbsland-in-practice-end::
 
-The file writer periodically compares the identity of its open stream with the identity currently found at the active
-path.
-If the path is missing or points to a different file, the writer closes the stale stream and reopens the configured path
-in append mode.
-No signal or explicit reopen call is required from application code.
-This check complements built-in rotation: choose either policy according to the deployment, but both use the same stable
-active path.
+External File Rotation
+======================
 
-File Writer Failures and Recovery
-=================================
+An external collector may rename the active file and create a replacement at the same path.
+For a short time, writes can still reach the renamed file.
+The writer periodically checks the active path as it writes.
+When it detects a missing or replaced file, it reopens the configured path in append mode.
+Your application can continue using the same streams throughout.
 
-Opening, writing, rotating, and flushing all depend on the host filesystem.
-A directory may become unwritable, a volume may be full, or an external collector may temporarily leave an invalid path.
-When an operation fails, the writer closes its stream and schedules another attempt with an increasing delay, capped at
-30 seconds.
-The failed delivery is not silently replayed later; retrying repairs the destination for future entries.
+Detecting File Writer Failures
+==============================
 
-The manager contains concrete :cpp:class:`RuntimeError <erbsland::err::RuntimeError>` subclasses raised by writers,
-and increments
-:cpp:member:`writerFailures <erbsland::log::LogManagerStatistics::writerFailures>` in its
-:cpp:struct:`LogManagerStatistics <erbsland::log::LogManagerStatistics>` snapshot.
-Monitor that counter when the file is operationally important, and consider a second destination for high-severity
-events.
-A retained-error writer can improve the final console report, but it is memory only and does not replace durable
-history.
+A full volume or an unwritable directory can interrupt writing, rotation or flushing.
+The writer closes the stream and retries on subsequent writes, allowing more time between attempts as long as the
+problem persists.
+Recovery lets future entries reach the file.
+Entries lost during the interruption are not replayed.
 
-During orderly shutdown, the manager drains accepted entries, flushes writers, and closes their resources.
-:cpp:class:`Application <erbsland::core::Application>` performs this automatically.
-Only code that owns a standalone :cpp:class:`LogManager <erbsland::log::LogManager>` must call
-:cpp:func:`shutdown() <erbsland::log::LogManager::shutdown>` itself before it reads, moves, or otherwise depends on the
-completed file.
+A completed flush tells you when the manager finished attempting delivery.
+It cannot guarantee that every entry reached disk.
+The manager counts writer errors in
+:cpp:member:`writerFailures <erbsland::log::LogManagerStatistics::writerFailures>`.
+Compare :cpp:func:`statistics() <erbsland::log::LogManager::statistics>` before and after the operation to detect an
+increase.
+The counter covers all writers, so a change alone cannot identify the failed destination.
+For critical errors, a second :doc:`destination <using_writers>` can keep the failure visible even when the log
+directory is unavailable.

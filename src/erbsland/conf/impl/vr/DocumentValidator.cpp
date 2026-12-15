@@ -189,7 +189,7 @@ auto DocumentValidator::buildKeyIndexAndValidateUniqueness(
         StringList keyElements;
         bool atLeastOneValueExists = false;
         for (const auto &valuePath : valuePaths) {
-            const auto entryValue = entry->value(valuePath);
+            const auto entryValue = entry->value(valuePath.path);
             if (entryValue != nullptr &&
                 (entryValue->type() == ValueType::Text || entryValue->type() == ValueType::Integer)) {
                 keyElements.append(entryValue->toTextRepresentation());
@@ -212,7 +212,7 @@ auto DocumentValidator::buildKeyIndexAndValidateUniqueness(
             }
             StringList keyNamePathsForError;
             for (const auto &valuePath : valuePaths) {
-                keyNamePathsForError.append(valuePath.toText());
+                keyNamePathsForError.append(StringFormat{"{}"_el}.build(valuePath.toText()));
             }
             throwValidationError(
                 StringFormat{"The combines keys '{}' are not unique in the list '{}'. Found a duplicate"_el}.build(
@@ -234,12 +234,13 @@ void DocumentValidator::validateKeyConstraint(
     const auto testedKey = value->toTextRepresentation();
     auto keyConstraint = std::dynamic_pointer_cast<KeyConstraint>(rule->constraint(vr::ConstraintType::ConfKey));
     ERBSLAND_CORE_CONF_REQUIRE_DEBUG(keyConstraint != nullptr, "Missing key constraint"_el);
-    auto keyReferences = keyConstraint->getKeyReferences();
+    const auto &keyReferences = keyConstraint->getKeyReferences();
     ERBSLAND_CORE_CONF_REQUIRE_DEBUG(!keyReferences.empty(), "ConfKey references cannot be empty"_el);
     bool foundKey = false;
     std::vector<KeyIndexPtr> matchingIndexes;
     matchingIndexes.reserve(keyReferences.size());
-    for (const auto &keyReference : keyReferences) {
+    for (const auto &reference : keyReferences) {
+        const auto &keyReference = reference.path;
         ERBSLAND_CORE_CONF_REQUIRE_DEBUG(!keyReference.empty(), "ConfKey reference cannot be empty"_el);
         const auto &keyName = keyReference.at(0);
         ERBSLAND_CORE_CONF_REQUIRE_DEBUG(
@@ -285,16 +286,16 @@ void DocumentValidator::validateDependencies(const conf::ValuePtr &value, const 
     for (const auto &dependency : rule->dependencyDefinitions()) {
         bool hasSource = false;
         bool hasTarget = false;
-        for (const auto &path : dependency->sources()) {
-            if (const auto depValue = value->value(path); depValue != nullptr) {
+        for (const auto &operand : dependency->sources()) {
+            if (const auto depValue = value->value(operand.path); depValue != nullptr) {
                 if (!depValue->isDefaultValue()) {
                     hasSource = true;
                     break;
                 }
             }
         }
-        for (const auto &path : dependency->targets()) {
-            if (const auto depValue = value->value(path); depValue != nullptr) {
+        for (const auto &operand : dependency->targets()) {
+            if (const auto depValue = value->value(operand.path); depValue != nullptr) {
                 if (!depValue->isDefaultValue()) {
                     hasTarget = true;
                     break;

@@ -21,7 +21,7 @@ auto Constraint::type() const -> vr::ConstraintType {
 }
 
 auto Constraint::hasCustomError() const -> bool {
-    return !_errorMessage.isEmpty();
+    return !_errorMessage.isEmpty() && !_errorMessage.isSensitive();
 }
 
 auto Constraint::customError() const -> String {

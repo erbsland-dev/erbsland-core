@@ -16,9 +16,8 @@ public:
     /// @param context The context to render.
     explicit CompressionErrorDiagnostic(CompressionErrorContext context) noexcept;
 
-public: // implement Diagnostic
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     /// Create a human-readable name for a structured failure reason.

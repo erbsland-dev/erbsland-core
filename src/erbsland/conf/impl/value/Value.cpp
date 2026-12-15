@@ -237,16 +237,12 @@ auto Value::valueImpl([[maybe_unused]] const Name &name) const noexcept -> Value
 }
 
 void Value::throwAsTypeMismatch(const conf::Value &thisValue, ValueType expectedType) {
-    auto error = ConfError(
+    throw ConfError(
         ConfErrorCategory::TypeMismatch,
         StringFormat{"A value has not the required type. Expected '{}' but got '{}'."_el}.build(
             expectedType.toText(), thisValue.type().toText()),
         thisValue.location(),
         thisValue.namePath());
-    if (thisValue.isSecret()) {
-        throw error.withoutCodeSnippet();
-    }
-    throw error;
 }
 
 void Value::throwValueNotFound(const conf::Value &thisValue, const NamePathLike &namePath) {

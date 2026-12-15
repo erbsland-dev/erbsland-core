@@ -18,8 +18,10 @@ public:
 
 public: // implement Diagnostic
     [[nodiscard]] auto sourcePath() const noexcept -> text::String override;
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+    [[nodiscard]] auto toString(err::DiagnosticPolicy policy) const noexcept -> text::String override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     /// Append a path value to diagnostic document content.

@@ -3,6 +3,7 @@
 
 #include "../core/ApplicationTestScope.hpp"
 
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/EventLoop.hpp>
 #include <erbsland/EventLoopDriver.hpp>
 #include <erbsland/HostLookup.hpp>
@@ -237,7 +238,9 @@ public:
         REQUIRE_EQUAL(context->host()->toString(), "missing.example"_el);
         REQUIRE(context->platformContext());
         REQUIRE_EQUAL(context->platformContext()->category(), el::system::PlatformErrorCategory::NotFound);
-        REQUIRE_EQUAL(NetworkError{*context}.diagnostic()->toString(), "Host lookup failed"_el);
+        REQUIRE_EQUAL(
+            NetworkError{*context}.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()),
+            "Host lookup failed"_el);
         REQUIRE_EQUAL(resolver->calls.load(), std::size_t{1U});
     }
 

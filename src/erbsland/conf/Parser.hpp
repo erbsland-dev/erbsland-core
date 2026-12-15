@@ -10,6 +10,7 @@
 
 #include "impl/parser/ParserSettings.hpp"
 
+#include "../re/RegEx_fwd.hpp"
 #include "../text/placeholder/Filter.hpp"
 #include "../text/placeholder/Source.hpp"
 #include "../text/StringMap.hpp"
@@ -62,7 +63,8 @@ public:
     void removePlaceholderFilter(const text::placeholder::FilterPtr &filter) noexcept;
     /// Add the built-in environment placeholder source under `env` or a custom name.
     /// @param name The source name, or empty to use `env`. The effective name must be valid and unregistered.
-    void addPlaceholderEnvironmentSource(const text::String &name = {});
+    /// @param secretNamePattern Optional replacement for the default secret variable name search pattern.
+    void addPlaceholderEnvironmentSource(const text::String &name = {}, re::ConstRegExPtr secretNamePattern = {});
     /// Set the variables for the built-in variable placeholder source and add it if needed.
     /// Variable names use regular ELCL name normalization and are therefore case-insensitive, with spaces and
     /// underscores treated as equivalent.

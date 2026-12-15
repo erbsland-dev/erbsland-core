@@ -54,6 +54,26 @@ private:
     }
 
 public:
+    void testSecretFilePathDoesNotEscapeThroughCause() {
+        auto path = el::path::Path{el::unittest::fh::unitTestExecutablePath()}
+                        .parent()
+                        .joined(el::path::Path{"missing-secret-material-test.pem"_el})
+                        .toString();
+        path.markAsSensitive();
+        auto parser = el::conf::Parser{};
+        parser.setPlaceholderVariableSource({{{"material"_el, path}}});
+        const auto document =
+            parser.parseTextOrThrow("*[tls.client]*\nlabel: \"test\"\ntrust_anchors_file: \"${var:material}\"\n"_el);
+        try {
+            static_cast<void>(el::cryptology::TlsConfigurationParser{}.parse(document->valueOrThrow(cTlsValue)));
+            REQUIRE(false);
+        } catch (const el::conf::ConfError &error) {
+            REQUIRE_EQUAL(error.description(), "Failed to load TLS trust anchors."_el);
+            REQUIRE(error.cause() == nullptr);
+            REQUIRE(error.context().namePath().has_value());
+        }
+    }
+
     void testDefaultsSettingsAndSecretRules() {
         using namespace el::cryptology;
         REQUIRE(TlsConfigurationParser{}.parse({}).entries().empty());

@@ -6,30 +6,31 @@
 Choosing a Logging Setup
 ************************
 
-A logging setup should make the program easier to understand, not introduce a second architecture beside it.
-The smallest useful setup therefore follows the shape of the application: one stream for a small command, streams owned
-by components once those components matter to readers, and a deliberate routing policy when the program becomes a
-long-running service.
+A useful log tells you where a problem occurred and keeps that information available until someone can investigate.
+The first goal helps you decide how to name your streams.
+The second helps you choose where to send their messages.
 
-The three setups on this page are stages rather than competing recipes.
-Each one is complete enough to use as shown, and each adds a responsibility only when the application has somewhere
-sensible to put it.
-Start where the program is today.
-Moving to the next setup later does not require rewriting existing log calls.
+A :cpp:class:`LogStream <erbsland::log::LogStream>` identifies the source of a message.
+The :cpp:class:`LogManager <erbsland::log::LogManager>` decides which writers receive it.
+You can start with a single stream and the default console output, then add names or change destinations independently
+as your needs grow.
 
-Use One Root Stream in a Small Application
-==========================================
+One Stream for a Single Operation
+=================================
 
-A short command often has only one story to tell.
-It starts, performs one operation, reports anything unusual, and exits.
-Giving every helper a name in such a program would make the output look more elaborate without helping the person
-reading it.
+For a command that performs one operation, the person running it usually knows where the messages come from.
+A timestamp, severity and short description are often enough to explain the outcome.
 
-:cpp:class:`Application <erbsland::core::Application>` already owns a lazily created
-:cpp:class:`LogManager <erbsland::log::LogManager>`. Its
-:cpp:func:`logStream() <erbsland::core::Application::logStream>` method returns the manager's root stream and installs
-the default console route on first use.
-Keep that pointer in the main function and write the few milestones that are useful outside the implementation.
+:cpp:class:`Application <erbsland::core::Application>` provides a root stream through
+:cpp:func:`logStream() <erbsland::core::Application::logStream>`.
+On first use, the application creates its manager with a default console writer.
+You can keep the stream pointer for the duration of the command and let the application finish pending output when it
+exits.
+
+.. erbsland-in-practice-begin:: Reporting a Problem in the Explorer Registry
+
+The command reports that it opened the registry and warns about an incomplete entry.
+Both messages come from the same operation.
 
 .. erbsland-demo::
     :source: log/LoggingSetups/MinimalLogging.cpp
@@ -63,24 +64,30 @@ Keep that pointer in the main function and write the few milestones that are use
 
 .. erbsland-demo-end::
 
-This setup deliberately has no explicit configuration and no stream name in its output.
-The default pattern includes a timestamp and level, which is usually enough for an interactive command.
-If the code later grows into several recognizable areas, the manager is already there; the application can begin
-creating named streams without changing how it starts or shuts down.
+The warning identifies the route that needs attention.
+A component name would add little to either line.
 
-Give Components Their Own Streams in a Medium Application
-=========================================================
+.. erbsland-in-practice-end::
 
-Once a program has modules with distinct responsibilities, the source of a message becomes part of its meaning.
-“Two lanterns need oil” belongs to supply accounting, while a route-catalog message belongs to navigation.
-Repeating those labels in message text is tedious and, more importantly, leaves writers unable to route them as
-structured names.
+Named Streams for Components
+============================
 
-Let the application continue to own the manager and its configuration.
-Pass the manager to each component during construction; the component creates one stream with a stable path and retains
-it as ``_log``.
-This keeps logging close to the component's lifetime without giving the component authority over the application-wide
-logging policy.
+When several components report progress together, a stream name lets you follow one of them through interleaved
+messages.
+A stable name also gives you a way to :doc:`route messages <using_writers>` from just that component to another
+destination.
+
+Pass the application's manager to each component as you construct it.
+The component can create a stream with :cpp:func:`createStream() <erbsland::log::LogManager::createStream>` and keep the
+pointer for as long as it needs to log.
+Choose a path that describes the component's responsibility so it stays useful when you reorganize the code.
+The application still controls the destinations and can include ``{name}`` in the
+:doc:`line format <configuring_line_format>` to make the paths visible.
+
+.. erbsland-in-practice-begin:: Telling Route Updates and Supply Warnings Apart
+
+The route catalog and supply ledger each keep a stream in ``_log``.
+The application sets the line format once, before it creates either component.
 
 .. erbsland-demo::
     :source: log/LoggingSetups/MediumLogging.cpp
@@ -155,24 +162,43 @@ logging policy.
 
 .. erbsland-demo-end::
 
-The line pattern now includes ``{name}``, so the two components remain recognizable when their entries are interleaved.
-The names also form a hierarchy: a future route for ``guild`` can accept both streams, while a route for
-``guild/supplies`` can select just the ledger.
-Choose paths for responsibilities that remain meaningful over time, rather than for individual classes or source files
-that may be renamed during routine refactoring.
+Both lines reach the same console.
+A route for ``guild`` would accept both streams, while a route for ``guild/supplies`` could send just the ledger's
+messages to another writer.
 
-Define One Logging Policy for a Large Application
-=================================================
+.. erbsland-in-practice-end::
 
-A service or larger application has a different audience.
-Operators need a durable history after the terminal has gone away, developers may need detailed diagnostics for one
-feature, and a failed startup still needs to explain itself immediately.
-These needs belong in one configuration snapshot assembled during application initialization.
+Choosing Destinations for Different Readers
+===========================================
 
-The simplified service below makes those choices explicit.
-All ordinary output goes to a file, one trace section is enabled for route-search diagnostics, and the expedition
-component receives a named stream associated with that section.
-The detailed trace and normal milestones stay in the operational log instead of filling the service console.
+Even a small service may need a record of events after its terminal closes.
+Conversely, someone starting the service from a terminal needs a brief explanation if startup fails.
+You can serve both readers by writing the operational history to a :doc:`file <file_writers>` and keeping recent errors
+for a final console report.
+
+Assemble the :doc:`logging configuration <configuring_logging>` during initialization, before components begin to write
+messages.
+It brings together the writers, their filters and any :doc:`trace sections <trace_sections>` you want to enable for a
+closer look at one operation.
+If the people deploying your program need to choose those settings, the application can
+:doc:`read the configuration from a file <reading_configuration>`.
+
+A Final Error Report on the Console
+-----------------------------------
+
+:cpp:func:`enableLastErrorDump() <erbsland::core::Application::enableLastErrorDump>` keeps a limited number of
+recent errors in memory even if you later replace the logging configuration.
+Enable it before the first operation that might fail.
+By default, the application displays the collected errors when it exits with a nonzero code.
+A successful run stays quiet unless you select
+:cpp:enumerator:`LastErrorDumpMode::Always <erbsland::core::LastErrorDumpMode::Always>`.
+You can translate the heading through the ``log.last_error_dump_title`` entry in
+:cpp:class:`DisplayText <erbsland::i18n::DisplayText>`.
+
+.. erbsland-in-practice-begin:: Reporting a Missed Checkpoint
+
+The expedition service sends its trace, departure message and error to one file.
+Only the failure needs to appear on the console.
 
 .. erbsland-demo::
     :source: log/LoggingSetups/LargeLogging.cpp
@@ -243,36 +269,10 @@ The detailed trace and normal milestones stay in the operational log instead of 
 
 .. erbsland-demo-end::
 
-The console contains the final error because
-:cpp:func:`enableLastErrorDump() <erbsland::core::Application::enableLastErrorDump>` installed a persistent error
-retainer before the stream was used.
-It survives replacement of the ordinary configuration, but it is not a substitute for the file: it keeps only a bounded
-set of recent errors and omits the trace and informational context around them.
+The application exits with code ``2`` and prints the retained checkpoint error.
+The route and departure message would help someone investigating the failure, so the service keeps that context in the
+file.
+The demo writes to a temporary directory and explicitly shuts down logging before releasing it.
+A deployed service would keep its log in a persistent directory.
 
-By default, a nonempty retained snapshot is displayed only when the application finishes with a nonzero exit code.
-A successful service shutdown stays quiet.
-Pass :cpp:enumerator:`LastErrorDumpMode::Always <erbsland::core::LastErrorDumpMode::Always>` when an application
-intentionally wants the snapshot after successful runs as well.
-The heading comes from the application's
-:cpp:class:`DisplayText <erbsland::i18n::DisplayText>` entry ``log.last_error_dump_title``, so localized applications
-can replace it together with their other display text.
-
-This is the point where :doc:`configuring_logging` and :doc:`using_writers` become useful: the application has a real
-policy to express.
-If deployments must choose destinations or trace sections themselves, the same snapshot can later come from
-:doc:`reading_configuration`.
-That is a deployment decision inside the large setup, not a separate logging architecture.
-
-Choosing a Logging Setup for Application Requirements
-=====================================================
-
-Prefer the root stream while every message genuinely comes from one operation.
-Introduce component-owned streams when names help a reader locate responsibility.
-Move to a complete configuration when logs must outlive the terminal, serve different audiences, or expose diagnostics
-selectively.
-
-The useful boundary is not measured in lines of code.
-A tiny daemon may need the large setup because its console disappears, while a substantial one-shot conversion tool may
-remain perfectly clear with named component streams and the default console writer.
-Let the readers and operating environment determine the setup, then keep ownership simple: the application owns policy,
-and each component owns the stream that identifies its messages.
+.. erbsland-in-practice-end::

@@ -41,7 +41,7 @@ void RulesDefinitionValidator::testKeyDefinitionPlacement(const RulePtr &rule) {
     for (const auto &keyDefinition : rule->keyDefinitions()) {
         try {
             NamePath firstListPath;
-            NamePathList entryValuePaths;
+            RulePathList entryValuePaths;
             if (!keyDefinition->name().empty()) {
                 if (seenIndexNames.contains(keyDefinition->name())) {
                     throwValidationError("All 'vr_key' definition in the same section must have an unique name"_el);
@@ -49,7 +49,7 @@ void RulesDefinitionValidator::testKeyDefinitionPlacement(const RulePtr &rule) {
                 seenIndexNames.insert(keyDefinition->name());
             }
             for (const auto &key : keyDefinition->keys()) {
-                const auto valueRule = rule->descendantByValuePath(key);
+                const auto valueRule = rule->descendantByValuePath(key.path);
                 if (valueRule == nullptr) {
                     throwValidationError(
                         StringFormat{"The key path '{}' does not point to a validated value"_el}.build(key.toText()));
@@ -90,8 +90,9 @@ void RulesDefinitionValidator::testKeyDefinitionPlacement(const RulePtr &rule) {
                             "The key '{}' points to a different list as previous keys in the same definition"_el}
                             .build(key.toText()));
                 }
-                const auto valuePath = valueRule->valueNamePath().subPath(entryRule->valueNamePath().size());
-                if (valuePath.empty()) {
+                const auto valuePath =
+                    RulePath{valueRule->valueNamePath().subPath(entryRule->valueNamePath().size()), key.source};
+                if (valuePath.path.empty()) {
                     throwValidationError(
                         StringFormat{"The key '{}' has no value path after 'vr_entry'"_el}.build(key.toText()));
                 }
@@ -123,22 +124,22 @@ void RulesDefinitionValidator::testKeyDefinitionPlacement(const RulePtr &rule) {
     }
 }
 
-void RulesDefinitionValidator::validateKeyReference(const RulePtr &rule, const NamePath &keyReference) {
-    if (keyReference.empty()) {
+void RulesDefinitionValidator::validateKeyReference(const RulePtr &rule, const RulePath &keyReference) {
+    if (keyReference.path.empty()) {
         throwValidationError("A key reference cannot be empty"_el);
     }
-    if (!keyReference.at(0).isRegular()) {
+    if (!keyReference.path.at(0).isRegular()) {
         throwValidationError("A key reference must start with a regular name"_el);
     }
-    if (keyReference.size() >= 2) {
-        if (!keyReference.at(1).isIndex()) {
+    if (keyReference.path.size() >= 2) {
+        if (!keyReference.path.at(1).isIndex()) {
             throwValidationError("Only an index is allowed after the name of the key reference"_el);
         }
-        if (keyReference.at(1).asIndex() > 9) {
+        if (keyReference.path.at(1).asIndex() > 9) {
             throwValidationError("The key index must be between 0 and 9"_el);
         }
     }
-    if (keyReference.size() > 2) {
+    if (keyReference.path.size() > 2) {
         throwValidationError("Unexpected name path elements after the key reference"_el);
     }
     // search for the key definition.
@@ -147,7 +148,7 @@ void RulesDefinitionValidator::validateKeyReference(const RulePtr &rule, const N
     while (foundKeyDefinition == nullptr && ruleInPath != nullptr) {
         if (ruleInPath->hasKeyDefinitions()) {
             for (const auto &keyDefinition : ruleInPath->keyDefinitions()) {
-                if (keyDefinition->name() == keyReference.at(0)) {
+                if (keyDefinition->name() == keyReference.path.at(0)) {
                     foundKeyDefinition = keyDefinition;
                     break;
                 }
@@ -167,8 +168,8 @@ void RulesDefinitionValidator::validateKeyReference(const RulePtr &rule, const N
     ERBSLAND_CORE_CONF_REQUIRE_DEBUG(ruleInPath != nullptr, "The root rule must not be null"_el);
     constexpr std::size_t allKeys = std::numeric_limits<std::size_t>::max();
     auto index = allKeys;
-    if (keyReference.size() > 1) {
-        index = keyReference.at(1).asIndex();
+    if (keyReference.path.size() > 1) {
+        index = keyReference.path.at(1).asIndex();
         if (index >= foundKeyDefinition->keys().size()) {
             throwValidationError(
                 StringFormat{"The key index in the key reference '{}' is out of bounds"_el}.build(
@@ -206,10 +207,10 @@ void RulesDefinitionValidator::testKeyReferences(const RulePtr &rule) {
     try {
         std::unordered_set<NamePath> seenKeyPaths;
         for (const auto &keyReference : constraint->getKeyReferences()) {
-            if (seenKeyPaths.contains(keyReference)) {
+            if (seenKeyPaths.contains(keyReference.path)) {
                 throwValidationError("Each key reference must be unique"_el);
             }
-            seenKeyPaths.insert(keyReference);
+            seenKeyPaths.insert(keyReference.path);
             validateKeyReference(rule, keyReference);
         }
     } catch (const ConfError &error) {
@@ -221,7 +222,7 @@ auto RulesDefinitionValidator::resolveKeyDefinitionType(
     const RulePtr &rule, const KeyDefinitionPtr &keyDefinition, const std::size_t index) -> std::vector<vr::RuleType> {
 
     ERBSLAND_CORE_CONF_REQUIRE_DEBUG(index < keyDefinition->keys().size(), "Partial key index out of bounds"_el);
-    const auto targetRule = rule->descendantByValuePath(keyDefinition->keys().at(index));
+    const auto targetRule = rule->descendantByValuePath(keyDefinition->keys().at(index).path);
     ERBSLAND_CORE_CONF_REQUIRE_DEBUG(targetRule != nullptr, "A given key definition does not exist"_el);
     std::vector<vr::RuleType> result;
     if (targetRule->type() == vr::RuleType::Alternatives) {
@@ -253,17 +254,17 @@ void RulesDefinitionValidator::testDependencyDefinition(const RulePtr &rule) {
     for (const auto &dependencyDefinition : rule->dependencyDefinitions()) {
         try {
             for (const auto &sourcePath : dependencyDefinition->sources()) {
-                if (seenDependencyPaths.contains(sourcePath)) {
+                if (seenDependencyPaths.contains(sourcePath.path)) {
                     throwValidationError("Each dependency in 'source' and 'target' path must be unique"_el);
                 }
-                seenDependencyPaths.insert(sourcePath);
+                seenDependencyPaths.insert(sourcePath.path);
                 validateDependencyPath(rule, sourcePath);
             }
             for (const auto &targetPath : dependencyDefinition->targets()) {
-                if (seenDependencyPaths.contains(targetPath)) {
+                if (seenDependencyPaths.contains(targetPath.path)) {
                     throwValidationError("Each dependency in 'source' and 'target' path must be unique"_el);
                 }
-                seenDependencyPaths.insert(targetPath);
+                seenDependencyPaths.insert(targetPath.path);
                 validateDependencyPath(rule, targetPath);
             }
         } catch (const ConfError &error) {
@@ -275,11 +276,11 @@ void RulesDefinitionValidator::testDependencyDefinition(const RulePtr &rule) {
     }
 }
 
-void RulesDefinitionValidator::validateDependencyPath(const RulePtr &rule, const NamePath &dependencyPath) {
-    if (dependencyPath.containsIndex() || dependencyPath.containsText()) {
+void RulesDefinitionValidator::validateDependencyPath(const RulePtr &rule, const RulePath &dependencyPath) {
+    if (dependencyPath.path.containsIndex() || dependencyPath.path.containsText()) {
         throwValidationError("The dependency path cannot contain an index or text"_el);
     }
-    const auto targetRule = rule->descendantByValuePath(dependencyPath);
+    const auto targetRule = rule->descendantByValuePath(dependencyPath.path);
     if (targetRule == nullptr) {
         throwValidationError(
             StringFormat{"The dependency path '{}' does not point to a validated value"_el}.build(

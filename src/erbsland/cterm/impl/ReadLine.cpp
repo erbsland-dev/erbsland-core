@@ -28,15 +28,7 @@ ReadLine::ReadLine(TerminalPtr terminal, ReadLineOptions options, NowFn nowFn) :
 }
 
 ReadLine::~ReadLine() {
-    stop();
-}
-
-auto ReadLine::update() -> ReadLineResult {
-    return result(updateBase());
-}
-
-auto ReadLine::waitForInput() -> ReadLineResult {
-    return result(waitForInputBase());
+    cancelBase();
 }
 
 void ReadLine::normalizeConfiguredText() {
@@ -211,11 +203,6 @@ void ReadLine::appendCommittedHistory() {
     if (_history.isEmpty() || _history.last() != committed) {
         _history.append(committed);
     }
-}
-
-auto ReadLine::result(const ReadLineStatus status) const -> ReadLineResult {
-    return status == ReadLineStatus::Committed ? ReadLineResult{status, _committedText}
-                                               : ReadLineResult{status, String{}};
 }
 
 }

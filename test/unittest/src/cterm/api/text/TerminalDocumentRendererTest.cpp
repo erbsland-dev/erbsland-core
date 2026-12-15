@@ -12,6 +12,7 @@
 #include <erbsland/cterm/TerminalDocumentRenderer.hpp>
 #include <erbsland/cterm/TerminalDocumentStyle.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Exception.hpp>
 #include <erbsland/PathError.hpp>
 #include <erbsland/PathErrorContext.hpp>
@@ -321,7 +322,8 @@ public:
                 .setSourcePath("/tmp/missing"_el)
                 .setPlatformContext(platform)};
         const auto error = erbsland::err::Exception{"Root error"_el, std::make_exception_ptr(pathError)};
-        const auto document = erbsland::err::DiagnosticHelper{error}.toDocument();
+        const auto document =
+            erbsland::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
 
         auto renderer = TerminalDocumentRenderer{TerminalDocumentStyle::defaultSystemOutput()};
         const auto rendered = renderDocument(renderer, document);

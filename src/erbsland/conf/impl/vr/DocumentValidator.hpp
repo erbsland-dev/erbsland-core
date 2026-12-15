@@ -5,6 +5,7 @@
 #include "DocumentValidator_fwd.hpp"
 #include "KeyIndex.hpp"
 #include "Rule.hpp"
+#include "RulePath.hpp"
 
 #include "../value/Value.hpp"
 
@@ -164,7 +165,7 @@ private:
     [[noreturn]] void throwExpectedVsActual(const RulePtr &rule, const ValuePtr &value) const;
 
     /// Get a list of paths for an error message.
-    [[nodiscard]] static auto errorNamePathsOr(const NamePathList &paths, bool forNegation) -> text::String;
+    [[nodiscard]] static auto errorNamePathsOr(const RulePathList &paths, bool forNegation) -> text::String;
 
 private:
     RulePtr _root;                ///< The root node for the rule-tree.

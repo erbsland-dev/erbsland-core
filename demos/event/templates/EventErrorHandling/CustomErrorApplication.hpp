@@ -3,10 +3,8 @@
 #pragma once
 
 #include <erbsland/Application.hpp>
-#include <erbsland/DiagnosticHelper.hpp>
 #include <erbsland/EventLoop.hpp>
 #include <erbsland/ExitCode.hpp>
-#include <erbsland/TextDocument.hpp>
 
 namespace demo {
 
@@ -19,9 +17,6 @@ protected: // customization
     /// Connect application operations and their completion callbacks before entering dispatch.
     /// Completion must call quit(); the unmodified template intentionally has no business work.
     virtual void startWork() = 0;
-    /// Send a diagnostic, including its cause chain, to the application's reporting destination.
-    /// @param document The diagnostic for one captured operational failure.
-    virtual void reportFailure(const el::TextDocument &document) = 0;
 
 protected: // implement Application
     auto main() -> el::ExitCode override {
@@ -32,7 +27,7 @@ protected: // implement Application
         mainEventLoop().run();
         auto result = el::ExitCode::success();
         while (const auto error = mainEventLoop().takeError()) {
-            reportFailure(el::DiagnosticHelper::documentFromError(error));
+            reportError(error);
             result = el::ExitCode::failure();
         }
         mainEventLoop().setErrorHandler({});

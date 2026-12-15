@@ -21,6 +21,10 @@ auto stdErr() -> TextOutputStreamPtr {
     return impl::standardStreamRegistry().errorProxy();
 }
 
+auto stdErrTarget() -> TextOutputStreamPtr {
+    return impl::standardStreamRegistry().errorTarget();
+}
+
 auto redirectStdOut(TextOutputStreamPtr output) -> StandardStreamRedirect {
     return StandardStreamRedirect{
         impl::standardStreamRegistry().replace(impl::StandardStreamSlot::Out, {}, std::move(output), {})};

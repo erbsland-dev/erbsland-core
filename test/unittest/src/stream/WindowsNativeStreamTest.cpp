@@ -77,6 +77,7 @@ public:
         auto pipe = Pipe{};
         auto stream = el::stream::impl::WindowsNativeStream{
             pipe.writeHandle(), el::stream::impl::NativeStreamOwnership::Borrowed};
+        REQUIRE_FALSE(stream.isInteractive());
         const auto expected = std::string{"Pipe text\n"};
 
         stream.writeBytes(std::span<const char>{expected.data(), expected.size()});

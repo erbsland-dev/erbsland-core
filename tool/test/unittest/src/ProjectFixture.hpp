@@ -8,6 +8,7 @@
 
 #include <erbsland/AnyStringBuilderStream.hpp>
 #include <erbsland/Diagnostic.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/LogManager.hpp>
 #include <erbsland/PathContent.hpp>
 #include <erbsland/PathOperations.hpp>
@@ -71,7 +72,7 @@ protected: // fixtures
                     action(configuration);
                 }
             } catch (const el::RuntimeError &error) {
-                _failureDiagnostic = error.diagnostic()->toString();
+                _failureDiagnostic = error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored());
                 failure = std::current_exception();
             } catch (...) {
                 failure = std::current_exception();

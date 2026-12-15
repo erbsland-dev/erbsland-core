@@ -32,6 +32,22 @@ private:
     static constexpr auto cLoggingValue = "logging"_el;
 
 public:
+    void testSecretDuplicateTraceSection() {
+        auto name = el::String{"private_test_section"_el};
+        name.markAsSensitive();
+        auto parser = el::conf::Parser{};
+        parser.setPlaceholderVariableSource({{{"name"_el, name}}});
+        const auto document =
+            parser.parseTextOrThrow("[logging]\ntrace_sections: \"${var:name}\", \"${var:name}\"\n"_el);
+        try {
+            static_cast<void>(el::log::LogConfigurationParser{}.parse(document->valueOrThrow(cLoggingValue)));
+            REQUIRE(false);
+        } catch (const el::conf::ConfError &error) {
+            REQUIRE_EQUAL(error.description(), "Duplicate log trace section."_el);
+            REQUIRE(error.cause() == nullptr);
+        }
+    }
+
     void testCompiledRulesCoverCompleteSchema() {
         auto parser = el::conf::Parser{};
         const auto document = parser.parseTextOrThrow(

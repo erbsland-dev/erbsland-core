@@ -121,6 +121,8 @@ Parsing Patterns
     T([options]) // create a manager with a new or existing root definition
     o.parse(arguments) -> OptionResult // parse, mask protected text, and return an explicit status
     o.parseOrThrow(arguments) -> OptionValuesPtr // parse and mask or throw OptionError
+    T::tokenize(line[, flags]) -> core::CommandLineArguments // split raw text into quoted arguments
+    o.parseLine(line) -> OptionResult // parse text following the executable name using the configured flags
     T::convertCommandLineArguments(argc, argv) -> core::CommandLineArguments // convert the native process boundary
     o.options() -> OptionsPtr // access the root definition
 
@@ -131,7 +133,7 @@ Display Patterns
 
     o.helpDocument/versionDocument(module) -> text::TextDocument // build a neutral display document
     o.detailedHelpDocument(module, name)/moduleOverviewDocument() -> text::TextDocument // build focused help
-    o.errorDocument(context) -> text::TextDocument // build a neutral error document
+    o.errorDocument(context, policy) -> text::TextDocument // build a neutral error document
     o.displayHelp/displayDetailedHelp/displayVersion(module) // render a built-in display request
     o.displayModuleOverview() // render the reduced module-selection document
     o.displayError(context) // render a structured option error

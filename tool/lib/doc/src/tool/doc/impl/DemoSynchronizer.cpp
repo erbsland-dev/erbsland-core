@@ -5,6 +5,7 @@
 #include "SourceSelectors.hpp"
 
 #include <erbsland/ApplicationError.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/ItemCount.hpp>
 #include <erbsland/ItemIndex.hpp>
 #include <erbsland/PathInfo.hpp>
@@ -114,13 +115,13 @@ auto DemoSynchronizer::generate(
         hash = fingerprint(document, options);
         appendSource(body, options, indent);
     } catch (const el::RuntimeError &error) {
-        localIssues.append(error.diagnostic()->toString());
+        localIssues.append(error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()));
     }
     auto fixtures = el::StringMap<el::Path>{};
     try {
         fixtures = _executor.resolveFiles(document, options.get(cFiles, {}));
     } catch (const el::RuntimeError &error) {
-        localIssues.append(error.diagnostic()->toString());
+        localIssues.append(error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()));
     }
     appendExecutions(body, options, fixtures, indent, localIssues);
     auto output = el::StringList{el::join(indent, ".. erbsland-demo::"_el)};
@@ -203,7 +204,7 @@ void DemoSynchronizer::appendExecutions(
                 body.append(el::join(runIndent, "No output."_el)).append(""_el);
             }
         } catch (const el::RuntimeError &error) {
-            issues.append(error.diagnostic()->toString());
+            issues.append(error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()));
         }
     }
 }

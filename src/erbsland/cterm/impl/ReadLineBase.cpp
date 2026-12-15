@@ -84,44 +84,52 @@ void ReadLineBase::startBase() {
     if (_active) {
         throw LogicFailure{"The line-editor operation is already active."};
     }
-    if (!_terminal->isInteractive() || _terminal->outputMode() != Terminal::OutputMode::FullControl) {
-        throw TerminalError{"Line-editor input requires an interactive full-control terminal."};
-    }
-    resetOperation();
-    _previousInputMode = _terminal->input().mode();
-    _terminal->input().setMode(Input::Mode::Key);
-    _active = true;
+    purgePendingInput();
     try {
+        if (!_terminal->isInteractive() || _terminal->outputMode() != Terminal::OutputMode::FullControl) {
+            throw TerminalError{"Line-editor input requires an interactive full-control terminal."_el};
+        }
+        resetOperation();
+        _previousInputMode = _terminal->input().mode();
+        _active = true;
+        _terminal->input().setMode(Input::Mode::Key);
         render(true);
     } catch (...) {
-        _active = false;
-        _terminal->input().setMode(_previousInputMode);
-        discardText();
-        throw;
-    }
-}
-
-auto ReadLineBase::updateBase() -> ReadLineStatus {
-    if (!_active) {
-        throw LogicFailure{"The line-editor operation is not active."};
-    }
-    return process(0_ms);
-}
-
-auto ReadLineBase::waitForInputBase() -> ReadLineStatus {
-    startBase();
-    try {
-        while (true) {
-            const auto result = process(waitDuration(_nowFn()));
-            if (!result.isIdle()) {
-                stopBase();
-                return result;
+        // A failed initial render must not attempt to draw the same frame again.
+        if (_active) {
+            try {
+                _terminal->input().setMode(_previousInputMode);
+            } catch (const RuntimeError &) {
+                // Preserve the original terminal failure.
             }
         }
-    } catch (...) {
-        stopBase();
+        _active = false;
+        discardText();
+        purgePendingInput();
         throw;
     }
+}
+
+auto ReadLineBase::waitForInputBase() -> ReadLineResult {
+    if (isActiveBase()) {
+        throw LogicFailure{"The line-editor operation is already active."_el};
+    }
+    try {
+        startBase();
+        while (!_terminalStatus) {
+            process(waitDuration(_nowFn()));
+        }
+        return finishInput();
+    } catch (...) {
+        cancelBase();
+        throw;
+    }
+}
+
+auto ReadLineBase::finishInput() -> ReadLineResult {
+    auto result = ReadLineResult{_terminalStatus.value(), takeCommittedText()};
+    cancelBase();
+    return result;
 }
 
 void ReadLineBase::stopBase() noexcept {
@@ -144,14 +152,14 @@ void ReadLineBase::stopBase() noexcept {
     _renderedWidth = 0;
 }
 
-auto ReadLineBase::process(const time::Milliseconds wait) -> ReadLineStatus {
+auto ReadLineBase::process(const time::Milliseconds wait) -> bool {
     if (_terminalStatus.has_value()) {
-        return currentStatus();
+        return false;
     }
     auto now = _nowFn();
     if (timeoutExpired(now)) {
         timeOut();
-        return currentStatus();
+        return false;
     }
 
     const auto key = _terminal->input().readKey(wait);
@@ -171,7 +179,7 @@ auto ReadLineBase::process(const time::Milliseconds wait) -> ReadLineStatus {
         timeOut();
     }
     if (_terminalStatus.has_value()) {
-        return currentStatus();
+        return false;
     }
 
     const auto blinkInterval = TimeDelta{_options.blinkInterval()};
@@ -196,16 +204,12 @@ auto ReadLineBase::process(const time::Milliseconds wait) -> ReadLineStatus {
     if (needsRender) {
         render(_cursorVisible);
     }
-    return currentStatus();
-}
-
-auto ReadLineBase::currentStatus() const noexcept -> ReadLineStatus {
-    return _terminalStatus.value_or(ReadLineStatus::Idle);
+    return key.valid();
 }
 
 auto ReadLineBase::handleKey(const Key &key) -> bool {
     if (key == _options.cancelKey()) {
-        cancel();
+        cancelByKey();
         return true;
     }
     if (key == _options.commitKey()) {
@@ -252,7 +256,7 @@ void ReadLineBase::commit() {
     _terminalStatus = ReadLineStatus::Committed;
 }
 
-void ReadLineBase::cancel() {
+void ReadLineBase::cancelByKey() {
     discardText();
     _terminalStatus = ReadLineStatus::Cancelled;
 }

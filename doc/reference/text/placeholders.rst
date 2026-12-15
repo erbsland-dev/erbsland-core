@@ -39,8 +39,8 @@ Missing items report ``ReplacerErrorCategory::ValueNotFound``; storage access fa
 Diagnostics do not include the retrieved value.
 
 Resolved text uses sensitive UTF-8 storage, which propagates through replacement, built-in filters, and concatenation.
-This does not set ``conf::Value::isSecret()``: applications must annotate secret fields in validation rules and control
-logging and export.
+The receiving configuration text reports ``conf::Value::isSecret()`` even without a validation rule.
+A custom source can mark individual results, including empty strings, with ``markAsSensitive()``.
 Custom filters remain responsible for plaintext copies they create.
 See :doc:`/topics/cryptology/configuring_tls` for registering the source and loading a signing-key password.
 

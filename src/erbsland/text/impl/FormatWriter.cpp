@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "FormatWriter.hpp"
 
+#include "SensitiveMask.hpp"
 #include "ThrowHelper.hpp"
 
 #include "../ByteFormat.hpp"
@@ -71,7 +72,8 @@ auto FormatWriter::defaultFieldText(const FormatArgument &argument, const Legacy
     }
     if (argument.kind() == FormatArgumentKind::Bytes) {
         requireDefaultByteSpec(spec);
-        return U8StringEditor::fromByteBlock(argument.bytes());
+        const auto bytes = argument.bytes();
+        return bytes.isSensitive() ? U8StringEditor{cSensitiveMask} : U8StringEditor::fromByteBlock(bytes);
     }
     if (isTextPresentation(spec.presentation) || spec.presentation == FormatPresentation::Default) {
         return textFieldText(argument, spec);
@@ -84,9 +86,14 @@ auto FormatWriter::textFieldText(const FormatArgument &argument, const LegacyFor
 
     auto text = U8StringEditor{};
     switch (argument.kind()) {
-    case FormatArgumentKind::U8Text:
-        text = U8StringEditor{argument.u8Text()};
+    case FormatArgumentKind::U8Text: {
+        const auto value = argument.u8Text();
+        if (value.isSensitive()) {
+            return applyLayout(U8StringEditor{cSensitiveMask}, spec, AlignmentFlag::Left);
+        }
+        text = U8StringEditor{value};
         break;
+    }
     case FormatArgumentKind::U16Text:
         text = U8StringEditor{StringConverter{argument.u16Text()}.toU8String()};
         break;
@@ -141,7 +148,11 @@ auto FormatWriter::escapedFieldText(const FormatArgument &argument, const Legacy
 
     switch (argument.kind()) {
     case FormatArgumentKind::U8Text: {
-        auto text = U8StringEditor{argument.u8Text()};
+        const auto value = argument.u8Text();
+        if (value.isSensitive()) {
+            return applyLayout(U8StringEditor{cSensitiveMask}, spec, AlignmentFlag::Left);
+        }
+        auto text = U8StringEditor{value};
         if (spec.precision.has_value()) {
             text.truncate(spec.precision.value());
         }
@@ -185,9 +196,14 @@ auto FormatWriter::namedTextFieldText(const FormatArgument &argument, const Name
     -> U8StringEditor {
     auto text = U8StringEditor{};
     switch (argument.kind()) {
-    case FormatArgumentKind::U8Text:
-        text = U8StringEditor{argument.u8Text()};
+    case FormatArgumentKind::U8Text: {
+        const auto value = argument.u8Text();
+        if (!spec.exposeSensitive && value.isSensitive()) {
+            return applyLayout(U8StringEditor{cSensitiveMask}, spec.layout, AlignmentFlag::Left);
+        }
+        text = U8StringEditor{value};
         break;
+    }
     case FormatArgumentKind::U16Text:
         text = U8StringEditor{StringConverter{argument.u16Text()}.toU8String()};
         break;
@@ -272,11 +288,17 @@ auto FormatWriter::namedBytesFieldText(const FormatArgument &argument, const Nam
     if (argument.kind() != FormatArgumentKind::Bytes) {
         throw FormatError("Named bytes format requires a byte-block argument"_el);
     }
+    const auto bytes = argument.bytes();
+    if (bytes.isSensitive() && !spec.exposeSensitive) {
+        return U8StringEditor{cSensitiveMask};
+    }
     auto format = ByteFormat::compact().setMaximum(spec.maximum).setTruncateMode(spec.truncateMode).setEllipsis("…"_el);
     if (spec.separator) {
         format.addFlags(ByteFormatFlag::Separator);
     }
-    return U8StringEditor::fromByteBlock(argument.bytes(), format);
+    auto builder = AnyStringBuilder::u8({}, bytes.isSensitive());
+    builder.appendByteBlock(bytes, format);
+    return builder.takeU8StringEditor();
 }
 
 auto FormatWriter::characterText(const Char character) -> U8StringEditor {

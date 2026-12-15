@@ -288,8 +288,9 @@ join a worker whose failures you want to report individually.
 ``takeError()`` removes the oldest exception and returns an empty pointer when the queue is empty.
 It does not rethrow the exception automatically.
 
-Rethrow each pointer at a boundary that understands the failure, or turn it into a diagnostic with
-``DiagnosticHelper::documentFromError()``.
+Pass each captured exception to ``Application::reportError()`` to display it with its causes.
+You can also rethrow it at a boundary that understands the failure or build a custom document with
+``DiagnosticHelper::documentFromError(error, policy)``.
 Decide whether the overall operation succeeded separately from whether dispatch returned.
 A failed callback can have left a missing result even when later callbacks ran normally.
 
@@ -303,7 +304,7 @@ Each callback performs a real check without a surrounding catch:
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigurationBatch.cpp
     :show: f:ConfigurationBatch::checkFile
-    :sha256: e8236074a8773cf171162e31ff2a68a8f739b9e6c1d00d55539d05b0163bc576
+    :sha256: 8b37adb4d3b27df9cecf0730bd9b1b68792e49fa74546177a743389155b2e8d1
 
 .. code-block:: cpp
 
@@ -323,18 +324,16 @@ The application's procedural main joins the worker, then calls this reporting me
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigCheckApp.cpp
     :show: f:ConfigCheckApp::reportFailures
-    :sha256: 5b81a1adb37f79f8c49a8c5baa9b2922452d87237288e9cd1feb0b24eec8d109
+    :sha256: 521e3350a123a922857c5fd538a7c38ee66126051f022fabc9f47bbaf609af62
 
 .. code-block:: cpp
 
     auto ConfigCheckApp::reportFailures(el::EventLoop &loop) -> el::ItemCount {
         auto failures = el::ItemCount{};
         while (const auto error = loop.takeError()) {
-            const auto document = el::DiagnosticHelper::documentFromError(error);
-            el::stream::stdErr()->writeLine(el::PlainTextRenderer{document}.build());
+            reportError(error);
             ++failures;
         }
-        el::stream::stdErr()->flush();
         return failures;
     }
 
@@ -385,7 +384,7 @@ When a positive limit is requested, the batch installs this handler before the w
 .. erbsland-demo::
     :source: event/apps/ConfigCheck/src/ConfigurationBatch.cpp
     :show: f:ConfigurationBatch::installErrorLimit
-    :sha256: 80909d3c37dead686ecc9a8e166897be5b1aa2b8deec355c431961e0976668c0
+    :sha256: 443ed4c6519eb75cb88191caaea492cfc4caa5a1a35bec817146c461d590edab
 
 .. code-block:: cpp
 
@@ -450,12 +449,12 @@ that a code previously passed to ``quit()`` automatically becomes its return val
 .. erbsland-in-practice-begin:: Owning Reporting and Exit Status
 
 This compile-only starting point stops dispatch on a runtime failure and consumes all stored errors.
-An application supplies ``startWork()`` and ``reportFailure()``: the former connects real work and completion, and the
-latter delivers a complete diagnostic document to the chosen destination.
+Supply ``startWork()`` to connect real work and completion.
+The template passes each captured exception to the application's built-in ``reportError()`` method.
 
 .. erbsland-demo::
     :source: event/templates/EventErrorHandling/CustomErrorApplication.hpp
-    :sha256: 6dff9f8ff51ebaf8f910fd55979a4e9f8a611de9f6fe59ff0355e0ec5ed3f51a
+    :sha256: 537fd9ac6c79c853da02d8af0b0e14e0f8e35bced0416d99000ed7d4a8aada83
 
 .. code-block:: cpp
 
@@ -468,9 +467,6 @@ latter delivers a complete diagnostic document to the chosen destination.
         /// Connect application operations and their completion callbacks before entering dispatch.
         /// Completion must call quit(); the unmodified template intentionally has no business work.
         virtual void startWork() = 0;
-        /// Send a diagnostic, including its cause chain, to the application's reporting destination.
-        /// @param document The diagnostic for one captured operational failure.
-        virtual void reportFailure(const el::TextDocument &document) = 0;
 
     protected: // implement Application
         auto main() -> el::ExitCode override {
@@ -481,7 +477,7 @@ latter delivers a complete diagnostic document to the chosen destination.
             mainEventLoop().run();
             auto result = el::ExitCode::success();
             while (const auto error = mainEventLoop().takeError()) {
-                reportFailure(el::DiagnosticHelper::documentFromError(error));
+                reportError(error);
                 result = el::ExitCode::failure();
             }
             mainEventLoop().setErrorHandler({});

@@ -18,7 +18,6 @@
 #include "../path/Path.hpp"
 #include "../text/CaseSensitivity.hpp"
 #include "../text/Literals.hpp"
-#include "../text/StringJoins.hpp"
 
 #include <algorithm>
 #include <exception>
@@ -89,8 +88,7 @@ auto LogConfigurationParser::parse(const conf::ValuePtr &sectionValue) const -> 
                 continue;
             }
             if (result.isTraceSectionEnabled(section)) {
-                throw conf::ConfError{entry, text::join("Duplicate log trace section: "_el, name)}
-                    .withNamePathAndLocation(entry->namePath(), entry->location());
+                throw conf::ConfError{entry, "Duplicate log trace section."_el};
             }
             const auto canonicalName = name.transformed([](const Char character) noexcept -> Char {
                 if (character == U'-') {

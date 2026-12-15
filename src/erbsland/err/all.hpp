@@ -8,6 +8,7 @@
 // clang-format off
 #include "Diagnostic.hpp"
 #include "DiagnosticHelper.hpp"
+#include "DiagnosticPolicy.hpp"
 #include "ErrorDocumentBuilder.hpp"
 #include "Exception.hpp"
 #include "LogicFailure.hpp"

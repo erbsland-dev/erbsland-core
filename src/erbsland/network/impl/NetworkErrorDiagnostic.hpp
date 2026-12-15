@@ -16,8 +16,10 @@ public:
     explicit NetworkErrorDiagnostic(NetworkErrorContext context) noexcept;
 
 public: // implement Diagnostic
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+    [[nodiscard]] auto toString(err::DiagnosticPolicy policy) const noexcept -> text::String override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     NetworkErrorContext _context; ///< The context rendered by this diagnostic.

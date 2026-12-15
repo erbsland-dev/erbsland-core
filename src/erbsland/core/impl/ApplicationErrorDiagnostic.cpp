@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "ApplicationErrorDiagnostic.hpp"
 
-#include "ApplicationErrorDocumentBuilder.hpp"
-
-#include "../../text/TextDocument.hpp"
+#include "../../err/ErrorDocumentBuilder.hpp"
 
 #include <utility>
 
@@ -26,8 +24,9 @@ auto ApplicationErrorDiagnostic::location() const noexcept -> unit::CodeLocation
     return _context.codeLocation();
 }
 
-auto ApplicationErrorDiagnostic::toTextDocument() const -> text::TextDocument {
-    return ApplicationErrorDocumentBuilder{_context}.build();
+void ApplicationErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_context.title(), _context.description());
+    builder.addSource(sourceName(), sourcePath(), location());
 }
 
 }

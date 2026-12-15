@@ -22,10 +22,9 @@ public: // implement Diagnostic
     [[nodiscard]] auto sourceName() const noexcept -> text::String override;
     /// Get the source location of the option error.
     [[nodiscard]] auto location() const noexcept -> unit::CodeLocation override;
-    /// Convert the diagnostic to plain text.
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    /// Convert the diagnostic to a structured text document.
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     OptionErrorContext _context; ///< The option error context.

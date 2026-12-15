@@ -73,18 +73,18 @@ conversions:
 
 * :cpp:func:`DiagnosticHelper::toDiagnostic() <erbsland::err::DiagnosticHelper::toDiagnostic>` returns the diagnostic
   for the supplied exception only.
-* :cpp:func:`DiagnosticHelper::toDocument() <erbsland::err::DiagnosticHelper::toDocument>` builds the root diagnostic
+* :cpp:func:`DiagnosticHelper::toDocument(policy) <erbsland::err::DiagnosticHelper::toDocument>` builds the root diagnostic
   followed by every preserved cause.
 
 .. erbsland-demo::
     :source: err/Diagnostic/BuildDiagnosticDocument.cpp
     :exec: err/diagnostic --demo BuildDiagnosticDocument
-    :sha256: 1ef3b008a6106ac893bc2125c0074c31fc510d1f395d64e155f95e081e11863c
+    :sha256: ce06d7c885c4715c8f72f9aec054d5d8d33fc606eadfc625dd82f64e02ac134a
 
 .. code-block:: cpp
 
     /// `DiagnosticHelper` converts an exception into one diagnostic or a complete document containing every cause.
-    /// Use `toDocument()` at a reporting boundary so valuable information from translated failures is not lost.
+    /// Use `toDocument(policy)` at a reporting boundary so valuable information from translated failures is not lost.
     void buildDiagnosticDocument() {
         try {
             try {
@@ -93,7 +93,7 @@ conversions:
                 throw el::RuntimeError{"The digital-piano input could not be read."_el, std::current_exception()};
             }
         } catch (const el::RuntimeError &error) {
-            auto document = el::DiagnosticHelper{error}.toDocument();
+            auto document = el::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::from(el::stdOut()));
             el::io::printLine(document.toString());
         }
     }
@@ -103,28 +103,62 @@ conversions:
     .. erbsland-ansi::
         :escape-char: ␛
 
-        ␛[0mError: The digital-piano input could not be read.
-        Caused By:
-          MIDI input stopped responding␛[0m
+        ␛[0m
+          Error: The digital-piano input could not be read.
+
+        ╭─ Caused By:
+        │   MIDI input stopped responding
+        ╰─␛[0m
 
 .. erbsland-demo-end::
 
 Use the static
-:cpp:func:`DiagnosticHelper::documentFromError() <erbsland::err::DiagnosticHelper::documentFromError>` when you already
+:cpp:func:`DiagnosticHelper::documentFromError(error, policy) <erbsland::err::DiagnosticHelper::documentFromError>` when you already
 have a ``std::exception_ptr`` instead of a caught reference.
 Foreign standard exceptions become escaped fallback diagnostics, and unknown exceptions receive a neutral message.
+
+.. _diagnostic-source-excerpts:
 
 Render the Document for Its Destination
 =======================================
 
-A diagnostic document contains semantic nodes rather than terminal control sequences or preformatted log text.
-Choose the renderer at the final destination:
+An operator troubleshooting a configuration at a terminal can see the source line that caused the error.
+A password written directly on that line can therefore appear on screen, including on a field marked ``is_secret``.
+For production credentials, use a protected source such as secure storage or direct secret input.
 
-When you use :cpp:func:`Application::run() <erbsland::core::Application::run>`, this reporting pipeline is already in
-place: ``Application`` builds the complete diagnostic document, including causes, and renders it through its system
-output.
-Render a document manually only when you need a custom reporting boundary, another destination, a preview, or code that
-does not use ``Application``.
+Redirected diagnostics and logs omit source lines and command-line argument listings because this output is often
+retained or shared.
+The error still identifies the field or argument and its location when available.
+A command-line error can quote the single unmarked argument that caused it.
+A placeholder in an interactive excerpt appears exactly as written, for example ``${secure:signing_password}``.
+Core keeps credentials from protected placeholders out of error descriptions and nested causes at every destination.
+
+For ordinary application reporting, pass a caught exception or a captured ``std::exception_ptr`` directly to
+``reportError()``.
+
+.. code-block:: cpp
+
+    el::application().reportError(error);
+
+This uses the same destination and rendering as the application's own error handler.
+It reports the cause chain and flushes the selected stream.
+The caller still decides whether to continue or return a failure exit code.
+
+When you build a diagnostic yourself, choose the policy for the actual destination.
+For example, ``el::DiagnosticPolicy::from(el::stdOut())`` selects the current standard output policy.
+For logs, previews, and unknown destinations, choose ``DiagnosticPolicy::potentiallyStored()``.
+If standard error might be redirected during a report, keep the same target for the entire operation.
+
+.. code-block:: cpp
+
+    const auto output = el::stdErrTarget();
+    const auto policy = el::DiagnosticPolicy::from(output);
+    const auto document = el::DiagnosticHelper{error}.toDocument(policy);
+    output->writeLine(document.toString());
+    output->flush();
+
+The policy applies to every cause.
+Build a separate document for each destination if their policies differ.
 
 * :cpp:func:`TextDocument::toString() <erbsland::text::TextDocument::toString>` or
   :cpp:class:`PlainTextRenderer <erbsland::text::PlainTextRenderer>` produces portable text for logs, files, tests, and
@@ -135,7 +169,7 @@ does not use ``Application``.
 .. erbsland-demo::
     :source: err/Diagnostic/RenderDiagnosticDocument.cpp
     :exec: err/diagnostic --demo RenderDiagnosticDocument
-    :sha256: a1e61732b9f706b713427c33f7c4332aee483648a75324a38bf9d0b5a99bd0a3
+    :sha256: 9fa50f09bd0644e2c1f9e2982690e15b88150fce90289c7f74b183d9953da21f
 
 .. code-block:: cpp
 
@@ -149,7 +183,7 @@ does not use ``Application``.
         context.setSourcePath("scores/朝の合奏.music"_el)
             .setCodeLocation(el::CodeLocation{el::LineIndex{6}, el::ColumnIndex{14}});
         const auto error = el::ApplicationError{std::move(context), {}};
-        const auto document = el::DiagnosticHelper{error}.toDocument();
+        const auto document = el::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::from(el::stdOut()));
 
         el::io::printLine("--- Plain text ---"_el);
         el::io::printLine(document.toString());
@@ -164,15 +198,18 @@ does not use ``Application``.
         :escape-char: ␛
 
         ␛[0m--- Plain text ---
-        Error: The score could not be read.
+
+          Error: The score could not be read.
+
           The tempo-marking value is out of range.
+
         Error Source:
           Path:   scores/朝の合奏.music
           Line:   7
           Column: 15
         --- Terminal document ---
 
-          ␛[91;49m␛[1mThe␛[22m ␛[1mscore␛[22m ␛[1mcould␛[22m ␛[1mnot␛[22m ␛[1mbe␛[22m ␛[1mread.
+          ␛[91;49m␛[1mError:␛[22m ␛[1mThe␛[22m ␛[1mscore␛[22m ␛[1mcould␛[22m ␛[1mnot␛[22m ␛[1mbe␛[22m ␛[1mread.
 
           ␛[39;49m␛[22mThe tempo-marking value is out of range.
 
@@ -183,9 +220,9 @@ does not use ``Application``.
 
 .. erbsland-demo-end::
 
-:cpp:func:`Diagnostic::toString() <erbsland::err::Diagnostic::toString>` is a convenient plain-text rendering of one
+:cpp:func:`Diagnostic::toString(policy) <erbsland::err::Diagnostic::toString>` is a convenient plain-text rendering of one
 diagnostic.
-It is not a substitute for ``DiagnosticHelper::toDocument()`` when an exception may have causes.
+Use ``DiagnosticHelper::toDocument(policy)`` to include nested causes.
 
 Display Text and Localization
 =============================

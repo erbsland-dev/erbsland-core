@@ -9,6 +9,7 @@
 #include <erbsland/Connection.hpp>
 #include <erbsland/CryptologyConfiguration.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/EventLoop.hpp>
 #include <erbsland/HttpClientRequest.hpp>
 #include <erbsland/HttpClientResponse.hpp>
@@ -1172,7 +1173,8 @@ public:
         }
 
         const auto failure = el::network::NetworkError{*error};
-        const auto rendered = el::err::DiagnosticHelper{failure}.toDocument().toString();
+        const auto rendered =
+            el::err::DiagnosticHelper{failure}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
         REQUIRE(rendered.contains("HTTP response"_el));
         REQUIRE(rendered.contains("Platform Error"_el));
         REQUIRE(rendered.contains("result.txt"_el));

@@ -7,6 +7,7 @@
 namespace erbsland::conf::impl {
 
 using namespace text::literals;
+using text::String;
 
 auto parseNamePathLike(const NamePathLike &namePathLike) -> NamePath {
     if (std::holds_alternative<std::size_t>(namePathLike)) {
@@ -18,17 +19,18 @@ auto parseNamePathLike(const NamePathLike &namePathLike) -> NamePath {
     if (std::holds_alternative<NamePath>(namePathLike)) {
         return std::get<NamePath>(namePathLike);
     }
-    if (std::holds_alternative<text::String>(namePathLike)) {
-        return NamePath::fromText(std::get<text::String>(namePathLike));
+    if (std::holds_alternative<String>(namePathLike)) {
+        return NamePath::fromText(std::get<String>(namePathLike));
     }
     throw conf::ConfError{ConfErrorCategory::Validation, "Invalid name-path type"_el};
 }
 
-auto parseNamePathList(const std::vector<NamePathLike> &paths) -> NamePathList {
-    NamePathList result;
+auto parseNamePathList(const std::vector<NamePathLike> &paths) -> RulePathList {
+    RulePathList result;
     result.reserve(paths.size());
     for (const auto &path : paths) {
-        result.emplace_back(parseNamePathLike(path));
+        const auto *source = std::get_if<String>(&path);
+        result.push_back({parseNamePathLike(path), source ? *source : String{}});
     }
     return result;
 }

@@ -3,10 +3,8 @@
 #include "ConfErrorDiagnostic.hpp"
 
 #include "../../err/ErrorDocumentBuilder.hpp"
-#include "../../err/RuntimeError.hpp"
 #include "../../text/CodeSnippetMarker.hpp"
 #include "../../text/Literals.hpp"
-#include "../../text/PlainTextRenderer.hpp"
 #include "../../text/TextNode.hpp"
 
 #include <algorithm>
@@ -29,17 +27,8 @@ auto ConfErrorDiagnostic::location() const noexcept -> CodeLocation {
     return _context.location().value_or(CodeLocation{});
 }
 
-auto ConfErrorDiagnostic::toString() const noexcept -> String {
-    try {
-        auto document = toTextDocument();
-        return PlainTextRenderer{document}.build();
-    } catch (const err::RuntimeError &) {
-        return _context.title();
-    }
-}
-
-auto ConfErrorDiagnostic::toTextDocument() const -> TextDocument {
-    auto builder = err::ErrorDocumentBuilder{_context.title(), _context.description()};
+void ConfErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_context.title(), _context.description());
     builder.addSource({}, sourcePath(), location());
 
     builder.addSection("Configuration Error Details"_el);
@@ -75,9 +64,8 @@ auto ConfErrorDiagnostic::toTextDocument() const -> TextDocument {
                         "error"_el});
             }
         }
-        builder.root()->addCodeSnippet(*_context.codeSnippet(), std::move(markers));
+        builder.addSourceExcerpt(*_context.codeSnippet(), std::move(markers));
     }
-    return builder.takeDocument();
 }
 
 }

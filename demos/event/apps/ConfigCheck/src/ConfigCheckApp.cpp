@@ -5,7 +5,6 @@
 #include "ConfigurationBatch.hpp"
 
 #include <erbsland/ArgumentCount.hpp>
-#include <erbsland/DiagnosticHelper.hpp>
 #include <erbsland/EventLoop.hpp>
 #include <erbsland/EventLoopErrorPolicy.hpp>
 #include <erbsland/EventLoopOptions.hpp>
@@ -15,11 +14,9 @@
 #include <erbsland/Options.hpp>
 #include <erbsland/OptionType.hpp>
 #include <erbsland/OptionValues.hpp>
-#include <erbsland/PlainTextRenderer.hpp>
 #include <erbsland/StandardStreams.hpp>
 #include <erbsland/StringFormat.hpp>
 #include <erbsland/StringList.hpp>
-#include <erbsland/TextDocument.hpp>
 
 namespace demo {
 
@@ -86,11 +83,9 @@ auto ConfigCheckApp::main() -> el::ExitCode {
 auto ConfigCheckApp::reportFailures(el::EventLoop &loop) -> el::ItemCount {
     auto failures = el::ItemCount{};
     while (const auto error = loop.takeError()) {
-        const auto document = el::DiagnosticHelper::documentFromError(error);
-        el::stream::stdErr()->writeLine(el::PlainTextRenderer{document}.build());
+        reportError(error);
         ++failures;
     }
-    el::stream::stdErr()->flush();
     return failures;
 }
 

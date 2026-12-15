@@ -13,6 +13,8 @@
 
 #include "../core/Application_fwd.hpp"
 #include "../core/impl/application_data/ApplicationLogData_fwd.hpp"
+#include "../event/EventCallback.hpp"
+#include "../event/EventTarget_fwd.hpp"
 
 namespace erbsland::log {
 
@@ -74,6 +76,16 @@ public:
     void pause() noexcept;
     /// Resume worker draining.
     void resume() noexcept;
+    /// Wait for previously accepted entries and flush each active writer, even while paused.
+    /// Call before shutdown, outside the logging worker and without holding writer locks.
+    /// Writer failures are counted in statistics.
+    void flush();
+    /// Flush previously accepted entries and queue a completion on the supplied event loop.
+    /// Call before shutdown. A paused manager stays paused for later entries.
+    /// @param target Live event loop for completion delivery.
+    /// @param callback Nonempty callback invoked after the worker attempts to flush the writers.
+    /// @throws event::EventQueueFullError If the target cannot reserve a completion.
+    void flushAsync(const event::EventTargetPtr &target, event::EventCallback callback);
     /// Gracefully stop the worker within the configured deadline.
     void shutdown() noexcept;
     /// Read a point-in-time statistics snapshot.

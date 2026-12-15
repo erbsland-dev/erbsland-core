@@ -9,8 +9,10 @@
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringJoins.hpp>
 #include <erbsland/StringList.hpp>
+#include <erbsland/U16Format.hpp>
 #include <erbsland/U16String.hpp>
 #include <erbsland/U16StringEditor.hpp>
+#include <erbsland/U32Format.hpp>
 #include <erbsland/U32StringEditor.hpp>
 #include <erbsland/U8Format.hpp>
 #include <erbsland/unittest/UnitTest.hpp>
@@ -27,6 +29,70 @@ using namespace el::text::literals;
 TESTED_TARGETS(U8Format FormatError)
 class U8FormatTest final : public el::UnitTest {
 public:
+    void testSensitiveTextFields() {
+        auto secret = StringEditor{"abc\ndef"_el};
+        secret.markAsSensitive();
+        const auto slice = String{secret}.slice(el::CpRange{el::CpIndex{1U}, el::CpCount{3U}});
+        const auto masked = U8Format{"{0}|{0:>5.1}|{0:/display}|{0:text:maximum=1,width=5,fill=-}"}.build(secret);
+        REQUIRE_EQUAL(masked, "***|  ***|***|***--"_el);
+        REQUIRE_FALSE(masked.isSensitive());
+        REQUIRE_EQUAL(U8Format{"{}"}.build(slice), "***"_el);
+        const auto exposed = U8Format{"{0}|{0:text:expose-sensitive,maximum=3}|{0}"}.build(secret);
+        REQUIRE_EQUAL(exposed, "***|abc|***"_el);
+        REQUIRE(exposed.isSensitive());
+        REQUIRE_EQUAL(U8Format{"{}"}.build(exposed), "***"_el);
+        const auto escaped = U8Format{"{:text:expose-sensitive,escape=json,width=10,fill=-}"}.build(secret);
+        REQUIRE_EQUAL(escaped, "abc\\ndef--"_el);
+        REQUIRE(escaped.isSensitive());
+        REQUIRE_THROWS(U8Format{"{:text:expose}"});
+        REQUIRE_THROWS(U8Format{String{secret}});
+        REQUIRE_THROWS(U8Format{"{:d}"}.build(secret));
+        REQUIRE_THROWS(U8Format{"{:text:expose-sensitive,expose-sensitive}"});
+        REQUIRE_THROWS(U8Format{"{:text:expose-sensitive=yes}"});
+        REQUIRE_THROWS(U8Format{"{:number:expose-sensitive}"});
+        REQUIRE_THROWS(U8Format{"{:bool:expose-sensitive}"});
+        secret.clear();
+        REQUIRE_EQUAL(U8Format{"{}"}.build(secret), "***"_el);
+        const auto empty = U8Format{"{:text:expose-sensitive}"}.build(secret);
+        REQUIRE(empty.isEmpty());
+        REQUIRE(empty.isSensitive());
+    }
+
+    void testSensitiveBytesAndBuilder() {
+        auto bytes = el::mem::ByteBlock::fromVector(std::vector<uint8_t>{1U, 2U, 3U});
+        bytes.markAsSensitive();
+        const auto masked = U8Format{"{0}|{0:bytes:maximum=1,separator}"}.build(bytes);
+        REQUIRE_EQUAL(masked, "***|***"_el);
+        REQUIRE_FALSE(masked.isSensitive());
+        const auto exposed = U8Format{"{0}|{0:bytes:expose-sensitive,separator}"}.build(bytes);
+        REQUIRE_EQUAL(exposed, "***|01 02 03"_el);
+        REQUIRE(exposed.isSensitive());
+        auto builder = AnyStringBuilder::u8({}, true);
+        U8Format{"{}"}.appendTo(builder, bytes);
+        REQUIRE_EQUAL(builder.toString(), "***"_el);
+        REQUIRE(builder.toString().isSensitive());
+        REQUIRE_THROWS(U8Format{"{:text:expose-sensitive}"}.build(bytes));
+        REQUIRE_THROWS(U8Format{"{:bytes:expose-sensitive,expose-sensitive}"});
+        REQUIRE_THROWS(U8Format{"{:>7}"}.build(bytes));
+    }
+
+    void testSensitiveFieldsAcrossWidths() {
+        auto text = String{"sample"_el};
+        text.markAsSensitive();
+        auto bytes = el::mem::ByteBlock::fromVector(std::vector<uint8_t>{1U, 2U});
+        bytes.markAsSensitive();
+        const auto u16 = U16Format{u"{0}|{0:text:expose-sensitive}|{1}"}.build(text, bytes);
+        REQUIRE_EQUAL(StringConverter{u16}.toU8String(), "***|sample|***"_el);
+        const auto u32 = U32Format{U"{0:/display}|{1:bytes:expose-sensitive}|{1}"}.build(text, bytes);
+        REQUIRE_EQUAL(StringConverter{u32}.toU8String(), "***|0102|***"_el);
+        auto builder = AnyStringBuilder{};
+        U32Format{U"{}"}.appendTo(builder, text);
+        REQUIRE_FALSE(builder.toString().isSensitive());
+        U16Format{u"{:text:expose-sensitive}"}.appendTo(builder, text);
+        REQUIRE_EQUAL(builder.toString(), "***sample"_el);
+        REQUIRE(builder.toString().isSensitive());
+    }
+
     void testStaticTextAndAutomaticIntegers() {
         const auto isoDateTime = U8Format{"{:02}-{:02}-{:04} {:02}:{:02}:{:02}"};
 

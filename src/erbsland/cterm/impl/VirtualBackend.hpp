@@ -21,6 +21,7 @@ public: // implement Backend
     [[nodiscard]] auto supportsColorCodes() const noexcept -> bool override { return true; }
     [[nodiscard]] auto supportsCursorCodes() const noexcept -> bool override { return true; }
     [[nodiscard]] auto isInteractive() const noexcept -> bool override { return _initialized; }
+    [[nodiscard]] auto hasInteractiveOutput() const noexcept -> bool override { return _output->isInteractive(); }
     [[nodiscard]] auto detectScreenSize() -> std::optional<block::Size> override { return std::nullopt; }
     void emitText(const text::String &text) override;
     void emitFlush() override;

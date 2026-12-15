@@ -9,6 +9,8 @@
 #include "../../text/u32/U32StringList.hpp"
 #include "../../unit/ItemIndex.hpp"
 
+#include <utility>
+
 namespace erbsland::cterm::impl {
 
 /// Ordinary terminal line editor with ordinary text, history, and result storage.
@@ -22,10 +24,16 @@ public:
     ~ReadLine() override;
 
 public: // implement cterm::ReadLine
-    void start() override { startBase(); }
-    [[nodiscard]] auto update() -> ReadLineResult override;
-    [[nodiscard]] auto waitForInput() -> ReadLineResult override;
-    void stop() noexcept override { stopBase(); }
+    [[nodiscard]] auto waitForInput() -> ReadLineResult override { return waitForInputBase(); }
+    [[nodiscard]] auto events() -> ReadLineEventEditor & override {
+        if (!ownerLoop()) {
+            bindOwnerLoop(event::currentLoop());
+        }
+        verifyCurrentOwnerLoop();
+        return eventsBase(shared_from_this());
+    }
+    void start() override { startAsync(events()); }
+    void cancel() override { cancelAsync(); }
     [[nodiscard]] auto isActive() const noexcept -> bool override { return isActiveBase(); }
 
 private:
@@ -61,8 +69,7 @@ private:
     void loadHistoryEntry(unit::ItemIndex index);
     /// Append committed text to reusable history.
     void appendCommittedHistory();
-    /// Build a line-editing result with current text.
-    [[nodiscard]] auto result(ReadLineStatus status) const -> ReadLineResult;
+    [[nodiscard]] auto takeCommittedText() -> text::String override { return std::exchange(_committedText, {}); }
 
 private:
     text::U32StringList _history;                 ///< Normalized reusable history.

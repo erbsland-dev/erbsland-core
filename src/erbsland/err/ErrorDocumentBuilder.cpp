@@ -3,6 +3,7 @@
 #include "ErrorDocumentBuilder.hpp"
 
 #include "../i18n/DisplayText.hpp"
+#include "../text/impl/SensitiveMask.hpp"
 #include "../text/Literals.hpp"
 #include "../text/StringEditor.hpp"
 #include "../text/TextNode.hpp"
@@ -14,9 +15,15 @@ using text::String;
 using text::TextDocument;
 using text::TextNodePtr;
 using text::TextNodeType;
+using text::impl::maskSensitive;
 
-ErrorDocumentBuilder::ErrorDocumentBuilder(String title, String description) {
+ErrorDocumentBuilder::ErrorDocumentBuilder(const DiagnosticPolicy policy) : _policy{policy} {
     _document.root()->setStyle("error"_el);
+}
+
+void ErrorDocumentBuilder::addTitle(String title, String description) {
+    title = maskSensitive(std::move(title));
+    description = maskSensitive(std::move(description));
     auto titleNode = _document.addHeading(1);
     titleNode->setStyle("diagnostic-title error"_el);
     titleNode->addText(title.isEmpty() ? i18n::displayText("unknown_error"_el) : std::move(title));
@@ -28,7 +35,7 @@ ErrorDocumentBuilder::ErrorDocumentBuilder(String title, String description) {
 auto ErrorDocumentBuilder::addSection(String title) -> TextNodePtr {
     auto heading = _document.addHeading(2);
     heading->setStyle("diagnostic-section"_el);
-    heading->addText(std::move(title));
+    heading->addText(maskSensitive(std::move(title)));
     return heading;
 }
 
@@ -44,7 +51,7 @@ void ErrorDocumentBuilder::addSource(
         auto item = list->add(TextNodeType::FieldItem);
         item->setStyle(style);
         item->add(TextNodeType::FieldLabel)->addText(label);
-        item->add(TextNodeType::FieldContent)->addText(std::move(value));
+        item->add(TextNodeType::FieldContent)->addText(maskSensitive(std::move(value)));
     };
     if (!sourceName.isEmpty()) {
         addField(i18n::displayText("source_name_label"_el), sourceName, "diagnostic-source-name"_el);
@@ -72,13 +79,8 @@ void ErrorDocumentBuilder::addSource(
     }
 }
 
-void ErrorDocumentBuilder::addSourceField(const String &label, String value, const String &style) {
-    auto paragraph = _document.addParagraph();
-    paragraph->setStyle(style);
-    paragraph->addText(label);
-    paragraph->addText(":"_el);
-    paragraph->addText(" "_el);
-    paragraph->addText(std::move(value));
+void ErrorDocumentBuilder::addSourceExcerpt(const text::CodeSnippet &snippet, text::CodeSnippetMarkerList markers) {
+    appendSourceExcerpt([&](TextDocument &document) -> void { document.addCodeSnippet(snippet, std::move(markers)); });
 }
 
 auto ErrorDocumentBuilder::takeDocument() -> TextDocument {

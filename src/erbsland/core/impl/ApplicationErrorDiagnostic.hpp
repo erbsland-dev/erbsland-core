@@ -19,7 +19,9 @@ public:
     [[nodiscard]] auto sourceName() const noexcept -> text::String override;
     [[nodiscard]] auto sourcePath() const noexcept -> text::String override;
     [[nodiscard]] auto location() const noexcept -> unit::CodeLocation override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     ApplicationErrorContext _context;

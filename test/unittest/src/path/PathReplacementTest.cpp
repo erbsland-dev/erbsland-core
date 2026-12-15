@@ -9,6 +9,7 @@
 #include <erbsland/ByteBlock.hpp>
 #include <erbsland/ByteInputStream.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/LogicFailure.hpp>
 #include <erbsland/NetworkError.hpp>
@@ -99,7 +100,8 @@ public:
                     }));
             REQUIRE(false);
         } catch (const el::path::PathError &error) {
-            const auto document = el::err::DiagnosticHelper{error}.toDocument();
+            const auto document =
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
             const auto rendered = document.toString();
             REQUIRE(rendered.contains("pre-commit check"_el));
             REQUIRE(rendered.contains("Platform Error"_el));
@@ -111,7 +113,8 @@ public:
             el::path::impl::FileCommit{missing, destination, {}, temporary->outputSettings()}.prepare();
             REQUIRE(false);
         } catch (const el::path::PathError &error) {
-            const auto document = el::err::DiagnosticHelper{error}.toDocument();
+            const auto document =
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
             const auto rendered = document.toString();
             REQUIRE(rendered.contains("Validating the replacement"_el));
             REQUIRE(rendered.contains("Platform Error"_el));
@@ -269,7 +272,8 @@ public:
             engine.commit(&stream);
             REQUIRE(false);
         } catch (const el::path::PathError &error) {
-            const auto document = el::err::DiagnosticHelper{error}.toDocument();
+            const auto document =
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
             const auto diagnostic = document.toString();
             REQUIRE(diagnostic.contains("Flushing"_el));
             REQUIRE(diagnostic.contains("Deep flush cause"_el));
@@ -313,12 +317,15 @@ public:
             context.setCause(std::current_exception());
             const auto error = el::network::NetworkError{context};
             REQUIRE(error.hasCause());
-            const auto document = el::err::DiagnosticHelper{error}.toDocument();
+            const auto document =
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
             const auto rendered = document.toString();
             REQUIRE(rendered.contains("HTTP output failed"_el));
             REQUIRE(rendered.contains("Moving the completed temporary"_el));
             REQUIRE(rendered.contains("source path does not exist"_el));
-            WITH_CONTEXT(requirePathField(document, source));
+            REQUIRE(source.toString().isSensitive());
+            REQUIRE_FALSE(rendered.contains(source.toString()));
+            WITH_CONTEXT(requirePathField(document, destination));
         }
         REQUIRE_FALSE(destination.info().exists());
     }

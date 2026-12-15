@@ -13,6 +13,7 @@
 #include "../StringCharReader.hpp"
 #include "../StringMap.hpp"
 
+#include "../../re/RegEx_fwd.hpp"
 #include "../../unit/CpCount.hpp"
 
 #include <cstddef>
@@ -59,7 +60,9 @@ public: // providers
     /// Find a filter by its case-insensitive name, or return null.
     [[nodiscard]] auto filter(const String &name) const -> FilterPtr;
     /// Register the built-in environment source under `env` or a custom name.
-    void addEnvironmentSource(const String &name = {});
+    /// @param name The registered source name, or empty for `env`.
+    /// @param secretNamePattern Optional replacement for the default secret variable name search pattern.
+    void addEnvironmentSource(const String &name = {}, re::ConstRegExPtr secretNamePattern = {});
     /// Register or update the built-in variable source under `var` or a custom name.
     void setVariableSource(StringMap<String> variables, const String &name = {});
     /// Register all built-in text filters.

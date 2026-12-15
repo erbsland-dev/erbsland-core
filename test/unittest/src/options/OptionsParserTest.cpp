@@ -5,6 +5,7 @@
 
 #include <erbsland/AnyStringBuilderStream.hpp>
 #include <erbsland/CommandLineArguments.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/OptionChoices.hpp>
 #include <erbsland/OptionError.hpp>
@@ -89,6 +90,66 @@ private:
     static constexpr auto cTargetOption = "target"_el;
 
 public:
+    void testTokenizeRawLines() {
+        auto applicationScope = ApplicationTestScope<>{};
+        const auto escapes = OptionParserFlag::BackslashEscapes;
+        REQUIRE(OptionManager::tokenize(" \t\r\n"_el).isEmpty());
+        REQUIRE_EQUAL(
+            OptionManager::tokenize("get\t'' \"\" 'a b'c\"ü\"  x y"_el),
+            makeArgs({"get"_el, ""_el, ""_el, "a bcü"_el, "x y"_el}));
+        REQUIRE_EQUAL(
+            OptionManager::tokenize(R"(get cn=A\,B "C:\Temp\file" $HOME *.txt \)"_el),
+            makeArgs({"get"_el, "cn=A\\,B"_el, "C:\\Temp\\file"_el, "$HOME"_el, "*.txt"_el, "\\"_el}));
+        REQUIRE_EQUAL(
+            OptionManager::tokenize(R"(one\ two "a\"b" 'c\d' \\ \ü)"_el, escapes),
+            makeArgs({"one two"_el, "a\"b"_el, "c\\d"_el, "\\"_el, "ü"_el}));
+        REQUIRE_THROWS_AS(OptionError, OptionManager::tokenize("abc\\"_el, escapes));
+        REQUIRE_THROWS_AS(OptionError, OptionManager::tokenize("unterminated'"_el));
+    }
+
+    void testParseRawLine() {
+        auto applicationScope = ApplicationTestScope<>{};
+        constexpr auto cDn = "dn"_el;
+        auto manager = OptionManager{};
+        const auto options = manager.options();
+        options->setExecutablePath("/usr/bin/tool"_el);
+        auto module = OptionModule::create("get"_el);
+        module->addOption(cDn).setRequired();
+        module->addOption(cSecretOption).setType(OptionType::SensitiveText);
+        auto calls = 0;
+        module->setPostParsingFn([&calls](OptionValuesPtr) -> void { ++calls; });
+        options->addModule(module);
+        REQUIRE(manager.parseLine(""_el).status() == OptionResultStatus::DisplayModuleOverview);
+        REQUIRE(manager.parseLine("--version"_el).status() == OptionResultStatus::DisplayVersion);
+        REQUIRE(manager.parseLine("get --help"_el).status() == OptionResultStatus::DisplayHelp);
+        REQUIRE(manager.parseLine("get"_el).status() == OptionResultStatus::Error);
+        const auto result = manager.parseLine("get --secret='two words' cn=A\\,B"_el);
+        REQUIRE(result.status() == OptionResultStatus::Success);
+        REQUIRE_EQUAL(result.values()->moduleName(), "get"_el);
+        REQUIRE_EQUAL(result.values()->getText(cDn), "cn=A\\,B"_el);
+        REQUIRE(result.values()->getText(cSecretOption).isSensitive());
+        REQUIRE_EQUAL(result.sensitiveTextLocations().size(), std::size_t{1});
+        REQUIRE_EQUAL(calls, 1);
+        REQUIRE_EQUAL(options->executablePath(), "/usr/bin/tool"_el);
+        const auto invalid = manager.parseLine("get --secret='private' --unknown"_el);
+        REQUIRE(invalid.status() == OptionResultStatus::Error);
+        REQUIRE_EQUAL(invalid.errorContext()->arguments().get(el::ItemIndex{2}), "--secret=*****"_el);
+        options->setParserFlag(OptionParserFlag::BackslashEscapes);
+        const auto malformed = manager.parseLine("get --secret=\"private"_el);
+        REQUIRE(malformed.status() == OptionResultStatus::Error);
+        REQUIRE(malformed.errorContext()->reason() == OptionErrorReason::SyntaxError);
+        REQUIRE(malformed.errorContext()->arguments().isEmpty());
+        REQUIRE_FALSE(malformed.errorContext()->description().contains("private"_el));
+        REQUIRE_EQUAL(manager.parseLine("get a\\ b"_el).values()->getText(cDn), "a b"_el);
+        auto args = makeArgs({"tool"_el, "get"_el, "a\\ b"_el});
+        REQUIRE_EQUAL(manager.parse(args).values()->getText(cDn), "a\\ b"_el);
+        char name[] = "tool";
+        char command[] = "get";
+        char path[] = "C:\\Data";
+        char *argv[] = {name, command, path};
+        REQUIRE_EQUAL(manager.parse(3, argv).values()->getText(cDn), "C:\\Data"_el);
+    }
+
     void testCanonicalCommandLineNamesPreserveValuesAndArguments() {
         auto applicationScope = ApplicationTestScope<>{};
         auto options = Options::create();
@@ -468,6 +529,10 @@ public:
         REQUIRE(result.errorContext().has_value());
         REQUIRE(result.errorContext()->arguments().get(el::unit::ItemIndex{2U}) == "*****"_el);
         REQUIRE(result.errorContext()->arguments().get(el::unit::ItemIndex{0U}) == "tool"_el);
+        const auto interactive =
+            manager.errorDocument(*result.errorContext(), el::DiagnosticPolicy::interactive()).toString();
+        REQUIRE(interactive.contains("*****"_el));
+        REQUIRE_FALSE(interactive.contains("täuschend"_el));
     }
 
     void testListAndDefaultArgumentIndexes() {
@@ -1342,7 +1407,8 @@ public:
         REQUIRE(result.status() == OptionResultStatus::Error);
         REQUIRE(result.errorContext().has_value());
         REQUIRE(result.errorContext()->reason() == OptionErrorReason::ValidationError);
-        REQUIRE_FALSE(manager.errorDocument(result.errorContext().value()).isEmpty());
+        REQUIRE_FALSE(
+            manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::potentiallyStored()).isEmpty());
     }
 
 private:

@@ -6,6 +6,7 @@
 #include "../../i18n/DisplayText.hpp"
 #include "../../system/PlatformErrorContext.hpp"
 #include "../../text/EscapeFormat.hpp"
+#include "../../text/impl/SensitiveMask.hpp"
 #include "../../text/Literals.hpp"
 #include "../../text/StringEditor.hpp"
 #include "../../text/TextDocument.hpp"
@@ -27,8 +28,8 @@ auto StreamErrorDiagnostic::sourcePath() const noexcept -> String {
     return _context.path();
 }
 
-auto StreamErrorDiagnostic::toString() const noexcept -> String {
-    return _context.title();
+auto StreamErrorDiagnostic::toString(err::DiagnosticPolicy) const noexcept -> String {
+    return text::impl::maskSensitive(_context.title());
 }
 
 void StreamErrorDiagnostic::appendPath(TextNode &content, const String &path) {
@@ -50,11 +51,10 @@ void StreamErrorDiagnostic::appendPath(TextNode &content, const String &path) {
     flushSegment();
 }
 
-auto StreamErrorDiagnostic::toTextDocument() const -> TextDocument {
-
-    auto builder = err::ErrorDocumentBuilder{_context.title(), _context.description()};
+void StreamErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_context.title(), _context.description());
     const auto help = _context.help();
-    if (!help.isEmpty()) {
+    if (!help.isEmpty() && !help.isSensitive()) {
         builder.root()->addParagraph()->setStyle("diagnostic-help"_el).addText(help);
     }
 
@@ -75,7 +75,6 @@ auto StreamErrorDiagnostic::toTextDocument() const -> TextDocument {
             builder.root()->add(child->clone());
         }
     }
-    return builder.takeDocument();
 }
 
 }

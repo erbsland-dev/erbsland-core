@@ -34,20 +34,22 @@ public:
     [[nodiscard]] auto toDiagnostic() -> DiagnosticConstPtr;
 
     /// Create a diagnostic document from an Erbsland Core exception, including causes.
+    /// @param policy Disclosure policy for the entire cause chain.
     /// @return The diagnostic document.
-    [[nodiscard]] auto toDocument() -> text::TextDocument;
+    [[nodiscard]] auto toDocument(DiagnosticPolicy policy) -> text::TextDocument;
 
 public: // helper
     /// Create a diagnostic document from an exception pointer.
     /// @param errorPtr The exception pointer to convert.
+    /// @param policy Disclosure policy for the entire cause chain.
     /// @return The diagnostic document.
-    [[nodiscard]] static auto documentFromError(const std::exception_ptr &errorPtr) -> text::TextDocument;
+    [[nodiscard]] static auto documentFromError(const std::exception_ptr &errorPtr, DiagnosticPolicy policy)
+        -> text::TextDocument;
 
 private:
-    /// Append a diagnostic cause document.
-    void appendCauseDocument(text::TextDocument &document, const DiagnosticConstPtr &diagnostic);
     /// Append the nested causes of an exception.
-    void appendCauses(text::TextDocument &document, std::exception_ptr cause, std::size_t depth);
+    void appendCauses(
+        text::TextDocument &document, std::exception_ptr cause, std::size_t depth, DiagnosticPolicy policy);
 
 private:
     const std::exception &_error;

@@ -41,6 +41,7 @@ def main() -> None:
         complete = run(*all_files, success=False)
         summary(complete, "Checked 4 of 4 files: 2 passed, 2 failed, 0 skipped.")
         assert complete.stderr.index("broken.elcl") < complete.stderr.index("damaged.elcl"), complete.stderr
+        assert "Port: ???" not in complete.stderr and "[Worker" not in complete.stderr, complete.stderr
         assert "OK  server.elcl" in complete.stdout and "OK  worker config-é.elcl" in complete.stdout
 
         limited = run("--max-errors", "1", *all_files, success=False)

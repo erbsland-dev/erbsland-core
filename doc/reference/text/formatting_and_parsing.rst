@@ -416,8 +416,16 @@ Format Strings
 ~~~~~~~~~~~~~~
 
 Fields use ``{}`` or ``{index}`` for automatic or explicit argument selection.
-The existing compact ``std::format`` -style specification remains available and unchanged.
-An untyped ``{}`` formats a ``ByteBlock`` as compact lowercase hexadecimal text.
+Compact fields use the familiar ``std::format`` syntax.
+All output widths mask a marked UTF-8 string or byte block with ``***``, including a marked empty string.
+Width, alignment and fill apply to the mask.
+Precision, escaping and truncation never shorten or transform it.
+The named ``text`` and ``bytes`` selectors accept the flag ``expose-sensitive`` to render the original value for that
+field only.
+There is no short spelling.
+Explicitly exposed UTF-8 results retain the sensitivity mark.
+A sensitive UTF-8 pattern raises ``FormatError`` before parsing.
+An untyped ``{}`` formats an unmarked ``ByteBlock`` as compact lowercase hexadecimal text.
 Legacy non-empty specifications do not select byte-formatting options.
 
 Typed fields have this strict form:
@@ -473,7 +481,7 @@ Options by Domain ^^^^^^^^^^^^^^^^^
         - ``width`` / ``w``, ``alignment`` / ``al``, ``fill`` / ``fl``
         - Available for ``text``, ``number``, and ``bool``.
     *   - Text
-        - ``maximum`` / ``max``, ``escape`` / ``esc``, ``escape-amount`` / ``ea``
+        - ``maximum`` / ``max``, ``escape`` / ``esc``, ``escape-amount`` / ``ea``, ``expose-sensitive``
         - Maximum truncates source code points before escaping; layout is applied afterward.
     *   - Number
         - ``base`` / ``b``, ``notation`` / ``nt``, ``letter-case`` / ``lc``, ``sign`` / ``sg``,
@@ -484,7 +492,7 @@ Options by Domain ^^^^^^^^^^^^^^^^^
         - ``style`` / ``sty``, ``capitalization`` / ``cap``
         - Rendering uses ``BooleanFormat`` before applying the shared layout.
     *   - Bytes
-        - ``separator`` / ``sep``, ``maximum`` / ``max``, ``truncate`` / ``tr``
+        - ``separator`` / ``sep``, ``maximum`` / ``max``, ``truncate`` / ``tr``, ``expose-sensitive``
         - ``separator`` is a flag. Truncated output uses the fixed Unicode ellipsis ``…``.
 
 The short option aliases are globally stable and unique.

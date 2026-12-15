@@ -31,6 +31,10 @@ using unit::ByteCount;
 using unit::ByteIndex;
 using unit::ByteOffset;
 
+auto PosixNativeStream::isInteractive() const noexcept -> bool {
+    return ::isatty(_fileDescriptor.load()) != 0;
+}
+
 auto PosixNativeStream::initialFileSize() const noexcept -> unit::ByteCount {
     return _initialFileSize;
 }
@@ -262,6 +266,13 @@ void PosixNativeStream::finishOperation() const noexcept {
     }
 }
 
+auto standardOutputsShareDevice() noexcept -> bool {
+    struct stat out{};
+    struct stat err{};
+    return ::fstat(STDOUT_FILENO, &out) == 0 && ::fstat(STDERR_FILENO, &err) == 0 && out.st_dev == err.st_dev &&
+        out.st_ino == err.st_ino;
+}
+
 auto createNativeStandardOutputStream(const NativeStandardStream stream) -> NativeOutputStreamPtr {
     switch (stream) {
     case NativeStandardStream::Out:
@@ -273,11 +284,9 @@ auto createNativeStandardOutputStream(const NativeStandardStream stream) -> Nati
         "Failed to create the standard output stream."_el, "The requested POSIX standard stream is not supported."_el}};
 }
 
-auto createNativeStandardInputStream() -> ByteInputStreamPtr {
+auto createNativeStandardInputStream(const InputStreamSettings &settings) -> ByteInputStreamPtr {
     return std::make_shared<BufferedByteInputStream>(
-        std::make_shared<PosixNativeStream>(STDIN_FILENO, NativeStreamOwnership::Borrowed),
-        InputStreamSettings{},
-        true);
+        std::make_shared<PosixNativeStream>(STDIN_FILENO, NativeStreamOwnership::Borrowed), settings, true);
 }
 
 }

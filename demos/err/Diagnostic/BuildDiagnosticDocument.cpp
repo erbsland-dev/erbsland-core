@@ -3,6 +3,7 @@
 
 #include <DemoCommon.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/RuntimeError.hpp>
 #include <erbsland/StandardStreams.hpp>
 #include <erbsland/TextDocument.hpp>
@@ -12,7 +13,7 @@
 namespace demo {
 
 /// `DiagnosticHelper` converts an exception into one diagnostic or a complete document containing every cause.
-/// Use `toDocument()` at a reporting boundary so valuable information from translated failures is not lost.
+/// Use `toDocument(policy)` at a reporting boundary so valuable information from translated failures is not lost.
 void buildDiagnosticDocument() {
     try {
         try {
@@ -21,7 +22,7 @@ void buildDiagnosticDocument() {
             throw el::RuntimeError{"The digital-piano input could not be read."_el, std::current_exception()};
         }
     } catch (const el::RuntimeError &error) {
-        auto document = el::DiagnosticHelper{error}.toDocument();
+        auto document = el::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::from(el::stdOut()));
         el::io::printLine(document.toString());
     }
 }

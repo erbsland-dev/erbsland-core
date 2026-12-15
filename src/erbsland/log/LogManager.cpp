@@ -49,6 +49,14 @@ void LogManager::resume() noexcept {
     _data->resume();
 }
 
+void LogManager::flush() {
+    _data->flush();
+}
+
+void LogManager::flushAsync(const event::EventTargetPtr &target, event::EventCallback callback) {
+    _data->flushAsync(target, std::move(callback));
+}
+
 void LogManager::shutdown() noexcept {
     if (_data) {
         _data->shutdown();

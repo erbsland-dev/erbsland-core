@@ -5,6 +5,7 @@
 #include "StandardStreamRedirectData_fwd.hpp"
 #include "StandardStreamSlot.hpp"
 
+#include "../StandardStreamRedirect.hpp"
 #include "../TextInputStream.hpp"
 #include "../TextOutputStream.hpp"
 
@@ -39,8 +40,11 @@ public:
     [[nodiscard]] auto inputTarget() -> TextInputStreamPtr;
     /// Get the current standard output target.
     [[nodiscard]] auto outputTarget() -> TextOutputStreamPtr;
-    /// Get the current standard error target.
+    /// Acquire the current error destination, following redirection through the output proxy.
     [[nodiscard]] auto errorTarget() -> TextOutputStreamPtr;
+    /// Route output and any shared native standard error to the terminal for this scope.
+    [[nodiscard]] auto redirectTerminal(TextOutputStreamPtr output, TextOutputStreamPtr error)
+        -> StandardStreamRedirect;
     /// Replace one or both targets.
     [[nodiscard]] auto replace(
         StandardStreamSlot slot, TextInputStreamPtr input, TextOutputStreamPtr output, TextOutputStreamPtr error)
@@ -57,6 +61,10 @@ public:
     void stopSensitiveInput(uint64_t id);
 
 private:
+    /// Resolve the output target while holding the registry lock.
+    [[nodiscard]] auto outputTargetLocked() -> TextOutputStreamPtr;
+    /// Resolve the error target while holding the registry lock.
+    [[nodiscard]] auto errorTargetLocked() -> TextOutputStreamPtr;
     /// Get the native standard-input target while the registry mutex is held.
     [[nodiscard]] auto nativeInputTargetLocked() -> TextInputStreamPtr;
 

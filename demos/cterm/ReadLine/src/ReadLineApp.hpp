@@ -33,8 +33,8 @@ namespace demo {
 /// Interactive developer utility for experimenting with every `ReadLineOptions` setting.
 ///
 /// The application combines Erbsland Core command-line options, ELCL configuration, the event scheduler, and the
-/// non-blocking terminal line editor. A live clock above the input area demonstrates that polling the editor does not
-/// block the application event loop.
+/// non-blocking terminal line editor. A live clock above the input area demonstrates that other events continue to
+/// run while the editor waits for input.
 class ReadLineApp final : public el::Application {
 public:
     using Application::Application;
@@ -98,8 +98,6 @@ private: // configuration dump
 private: // event loop
     /// Start the editor with fully resolved settings.
     void startReadLine(el::cterm::ReadLineOptions settings);
-    /// Poll and redraw the active line editor.
-    void updateReadLine();
     /// Render the current clock text above the editor.
     void writeClock(bool initial);
     /// Report the result and release the active editor.
@@ -109,7 +107,7 @@ private: // event loop
 
 private:
     el::cterm::ReadLinePtr _readLine;
-    el::EventTimerPtr _updateTimer;
+    el::EventTimerPtr _clockTimer;
     el::String _lastClockText;
 };
 

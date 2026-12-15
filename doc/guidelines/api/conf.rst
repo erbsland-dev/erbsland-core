@@ -160,7 +160,7 @@ Parsing Patterns
     o.setSourceResolver/setAccessCheck/setSignatureValidator(policy) // install parsing trust policies
     o.addPlaceholderSource/removePlaceholderSource(source) // manage optional text placeholder sources
     o.addPlaceholderFilter/removePlaceholderFilter(filter) // manage optional text placeholder filters
-    o.addPlaceholderEnvironmentSource([name]) // register the built-in environment source
+    o.addPlaceholderEnvironmentSource([name[, secretNamePattern]]) // register the built-in environment source
     o.setPlaceholderVariableSource(variables[, name]) // register or update the built-in application-variable source
     o.addPlaceholderTextFilters() // register the built-in text filters
 

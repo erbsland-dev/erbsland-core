@@ -14,8 +14,6 @@ target_sources(erbsland-core PRIVATE
         ApplicationDataImpl.hpp
         ApplicationErrorDiagnostic.cpp
         ApplicationErrorDiagnostic.hpp
-        ApplicationErrorDocumentBuilder.cpp
-        ApplicationErrorDocumentBuilder.hpp
         ApplicationExecutionContext.cpp
         ApplicationExecutionContext.hpp
         ApplicationExecutionContext_fwd.hpp

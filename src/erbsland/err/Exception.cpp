@@ -5,6 +5,7 @@
 #include "impl/ExceptionDiagnostic.hpp"
 
 #include "../text/impl/PlatformU8StringAccess.hpp"
+#include "../text/impl/SensitiveMask.hpp"
 #include "../text/impl/UnsafeU8StringAccess.hpp"
 #include "../text/StringEditor.hpp"
 
@@ -42,6 +43,7 @@ auto Exception::diagnostic() const -> DiagnosticConstPtr {
 }
 
 auto Exception::normalizedReason(String reason) -> String {
+    reason = text::impl::maskSensitive(std::move(reason));
     if (text::impl::UnsafeU8StringAccess{reason}.dataView().isSlice()) {
         return reason.copy();
     }

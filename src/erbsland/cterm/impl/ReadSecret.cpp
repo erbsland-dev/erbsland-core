@@ -32,7 +32,7 @@ ReadSecret::ReadSecret(TerminalPtr terminal, PreparedOptions prepared) :
 }
 
 ReadSecret::~ReadSecret() {
-    stop();
+    cancelBase();
     discardText();
     _committed = {};
 }
@@ -49,50 +49,6 @@ auto ReadSecret::prepareOptions(ReadLineOptions options) -> PreparedOptions {
     options.setMaximumLines(LineCount{1U});
     options.setMaximumDisplayLines(LineCount{1U});
     return {std::move(options), maximumLength};
-}
-
-void ReadSecret::start() {
-    purgePendingInput();
-    try {
-        startBase();
-    } catch (...) {
-        discardText();
-        _committed = {};
-        purgePendingInput();
-        throw;
-    }
-}
-
-auto ReadSecret::update() -> ReadLineResult {
-    try {
-        return result(updateBase());
-    } catch (...) {
-        discardText();
-        purgePendingInput();
-        throw;
-    }
-}
-
-auto ReadSecret::waitForInput() -> ReadLineResult {
-    purgePendingInput();
-    try {
-        auto output = result(waitForInputBase());
-        purgePendingInput();
-        _committed = {};
-        return output;
-    } catch (...) {
-        discardText();
-        _committed = {};
-        purgePendingInput();
-        throw;
-    }
-}
-
-void ReadSecret::stop() noexcept {
-    stopBase();
-    discardText();
-    _committed = {};
-    purgePendingInput();
 }
 
 void ReadSecret::resetText() {
@@ -205,10 +161,6 @@ auto ReadSecret::nextUnitEnd(CpIndex index) const noexcept -> CpIndex {
 
 void ReadSecret::eraseCharacters(const std::size_t begin, const std::size_t count) noexcept {
     mem::impl::secureErase(std::as_writable_bytes(std::span{_characters}.subspan(begin, count)));
-}
-
-auto ReadSecret::result(const ReadLineStatus status) const -> ReadLineResult {
-    return status == ReadLineStatus::Committed ? ReadLineResult{status, _committed} : ReadLineResult{status, {}};
 }
 
 void ReadSecret::purgePendingInput() noexcept {

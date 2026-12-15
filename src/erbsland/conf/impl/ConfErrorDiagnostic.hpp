@@ -20,10 +20,9 @@ public:
 public: // implement Diagnostic
     [[nodiscard]] auto sourcePath() const noexcept -> text::String override;
     [[nodiscard]] auto location() const noexcept -> unit::CodeLocation override;
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    /// Convert this diagnostic into localized structured text.
-    /// @return The structured diagnostic text.
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     ConfErrorContext _context;

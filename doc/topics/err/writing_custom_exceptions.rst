@@ -170,16 +170,14 @@ a plain reason.
 Return an immutable shared :cpp:class:`Diagnostic <erbsland::err::Diagnostic>` that owns every value it needs; callers
 may retain it after the exception object is gone.
 
-The custom diagnostic should override source accessors when applicable and implement
-:cpp:func:`Diagnostic::toTextDocument() <erbsland::err::Diagnostic::toTextDocument>`. Use
-:cpp:class:`ErrorDocumentBuilder <erbsland::err::ErrorDocumentBuilder>` to create the common error title, optional
-description, source section, display texts, and root style.
-Add domain details as semantic ``TextNode`` structures.
+Override the source accessors when applicable and implement ``buildDocument()``.
+Use the supplied ``ErrorDocumentBuilder`` to add a title, description, source location, and domain details.
+Add original input through ``addSourceExcerpt()`` so the caller's policy controls whether it enters the document.
 
 .. erbsland-demo::
     :source: err/ErrorDocumentBuilder/CustomDiagnostic.cpp
     :exec: err/error_document_builder --demo CustomDiagnostic
-    :sha256: 16b47c5a1ef9da8690a0e23acace2929778c99d4af6490a0518230761c6332d5
+    :sha256: 7c951f6b30f902a3640995fb8c20455a5a08a33443ca9def8125d298f343df3b
 
 .. code-block:: cpp
 
@@ -192,14 +190,15 @@ Add domain details as semantic ``TextNode`` structures.
 
     public: // implement Diagnostic
         [[nodiscard]] auto sourcePath() const noexcept -> el::String override { return _sourcePath; }
-        [[nodiscard]] auto toTextDocument() const -> el::TextDocument override {
-            auto builder = el::ErrorDocumentBuilder{_problem, {}};
+
+    protected: // implement Diagnostic
+        void buildDocument(el::ErrorDocumentBuilder &builder) const override {
+            builder.addTitle(_problem);
             builder.addSource({}, _sourcePath, {});
             builder.addSection("Instrument"_el);
             auto paragraph = builder.root()->addParagraph();
             paragraph->addText("Subject: "_el);
             paragraph->addEscapedText(_instrument, el::EscapeFormat::Display);
-            return builder.takeDocument();
         }
 
     private:
@@ -229,8 +228,7 @@ Add domain details as semantic ``TextNode`` structures.
     void customDiagnostic() {
         const auto error =
             InstrumentError{"箏\x1b[31m"_el, "The instrument could not be prepared."_el, "舞台/春/箏.music"_el};
-        auto document = el::DiagnosticHelper{error}.toDocument();
-        el::io::printLine(document.toString());
+        el::application().reportError(error);
     }
 
 .. erbsland-demo-run::
@@ -238,11 +236,14 @@ Add domain details as semantic ``TextNode`` structures.
     .. erbsland-ansi::
         :escape-char: ␛
 
-        ␛[0mError: The instrument could not be prepared.
+        ␛[0m
+          Error: The instrument could not be prepared.
+
         Error Source:
           Path: 舞台/春/箏.music
+
         Instrument:
-          Subject: 箏\u{1b}[31m␛[0m
+        Subject: 箏\u{1b}[31m␛[0m
 
 .. erbsland-demo-end::
 

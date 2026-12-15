@@ -3,20 +3,22 @@
 #pragma once
 
 #include "ReadLine_fwd.hpp"
+#include "ReadLineEventEditor.hpp"
 #include "ReadLineOptions.hpp"
 #include "ReadLineResult.hpp"
 #include "Terminal_fwd.hpp"
 
+#include "../event/EventSource.hpp"
+
 namespace erbsland::cterm {
 
 /// An interactive terminal line editor.
-/// A read-line operation exclusively owns terminal output between `start()` and `stop()`.
 /// @seedoc{/topics/cterm/input}
 /// @tested{ReadLineTest}
-class ReadLine {
+class ReadLine : public event::EventSource {
 public:
     // defaults/deletions
-    virtual ~ReadLine() = default;
+    ~ReadLine() override = default;
     ReadLine(const ReadLine &) = delete;
     ReadLine(ReadLine &&) = delete;
     auto operator=(const ReadLine &) -> ReadLine & = delete;
@@ -31,27 +33,20 @@ public: // factory methods
     [[nodiscard]] static auto create(TerminalPtr terminal, ReadLineOptions options = {}) -> ReadLinePtr;
 
 public: // operation
-    /// Start a non-blocking read-line operation.
-    /// The operation must be inactive.
-    /// @throws TerminalError If interactive full-control output is unavailable.
-    virtual void start() = 0;
-    /// Poll and update an active read-line operation.
-    /// Terminal results remain latched until `stop()` is called.
-    /// @return `Idle`, `Committed`, `Cancelled`, or `Timeout`.
-    /// The operation must be active.
-    [[nodiscard]] virtual auto update() -> ReadLineResult = 0;
-    /// Run a complete blocking read-line operation.
-    /// This method never returns `Idle` and always stops the operation before returning or propagating an exception.
-    /// @return `Committed`, `Cancelled`, or `Timeout`.
-    /// The operation must be inactive.
+    /// Run one blocking operation without requiring an event loop. The editor must be inactive.
+    /// @return A committed, cancelled or timed-out result after restoring the terminal.
     /// @throws TerminalError If interactive full-control output is unavailable.
     [[nodiscard]] virtual auto waitForInput() -> ReadLineResult = 0;
-    /// Stop the operation and restore or retain the rendered input area according to the cleanup option.
-    /// Calling this method while inactive has no effect.
-    virtual void stop() noexcept = 0;
-
-public: // tests
-    /// Test if an operation is active.
+    /// Access the source-owned handlers, binding the current event loop on first use.
+    /// @return The stable editor for this source.
+    [[nodiscard]] auto events() -> ReadLineEventEditor & override = 0;
+    /// Begin one asynchronous operation on the owner loop. The editor must be inactive.
+    /// Retain this source until its result or error is delivered.
+    /// @throws event::EventQueueFullError If the loop cannot reserve a callback.
+    virtual void start() = 0;
+    /// Cancel pending input without a callback, on the owner thread or during cleanup.
+    virtual void cancel() = 0;
+    /// Test whether an operation is pending or active.
     [[nodiscard]] virtual auto isActive() const noexcept -> bool = 0;
 
 protected:

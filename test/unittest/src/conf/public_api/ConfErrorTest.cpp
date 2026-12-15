@@ -8,6 +8,7 @@
 #include <erbsland/conf/Source.hpp>
 #include <erbsland/conf/StdFormat.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Exception.hpp>
 #include <erbsland/StringConverter.hpp>
 #include <erbsland/TextDocument.hpp>
@@ -126,7 +127,7 @@ public:
         requireContains(std::string{error.what()}, "A Configuration Limit Was Exceeded");
     }
 
-    void testPlainTextDiagnosticContainsAllContext() {
+    void testDiagnosticIncludesSourceTextOnlyForInteractiveOutput() {
         auto applicationScope = ApplicationTestScope<>{};
         auto lines = el::text::StringList{};
         lines.append("[main]"_el);
@@ -143,7 +144,9 @@ public:
             .setFilePath(el::path::Path{"example.elcl"_el})
             .setCodeSnippet(el::text::CodeSnippet{std::move(lines), el::unit::LineIndex::zero(), "elcl"_el});
         const auto error = ConfError{std::move(context)};
-        const auto rendered = el::text::StringConverter{error.diagnostic()->toString()}.toStdString();
+        const auto rendered =
+            el::text::StringConverter{error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored())}
+                .toStdString();
 
         requireContains(rendered, "Parsing the Configuration Failed");
         requireContains(rendered, "Expected a value, but got an invalid token.");
@@ -152,8 +155,25 @@ public:
         requireContains(rendered, "example.elcl");
         requireContains(rendered, "Line:");
         requireContains(rendered, "Column:");
-        requireContains(rendered, "2 │ value: ???");
-        requireContains(rendered, "▔");
+        REQUIRE(rendered.find("value: ???") == std::string::npos);
+        const auto cause = std::make_exception_ptr(error);
+        const auto outer = el::err::Exception{"Configuration load failed."_el, cause};
+        REQUIRE(error.diagnostic()->toString(el::DiagnosticPolicy::interactive()).contains("value: ???"_el));
+        const auto captured = std::make_exception_ptr(outer);
+        for (const auto policy : {el::DiagnosticPolicy::interactive(), el::DiagnosticPolicy::potentiallyStored()}) {
+            const auto document = el::DiagnosticHelper::documentFromError(captured, policy);
+            REQUIRE_EQUAL(document.toString().contains("value: ???"_el), policy.includeSourceExcerpts());
+        }
+        REQUIRE_FALSE(
+            el::err::DiagnosticHelper{outer}
+                .toDocument(el::DiagnosticPolicy::potentiallyStored())
+                .toString()
+                .contains("value: ???"_el));
+        REQUIRE(
+            el::err::DiagnosticHelper{outer}
+                .toDocument(el::DiagnosticPolicy::interactive())
+                .toString()
+                .contains("value: ???"_el));
     }
 
     void testDiagnosticClipsTheMarkerToTheAvailableLine() {
@@ -163,8 +183,11 @@ public:
         auto context = ConfErrorContext{ConfErrorCategory::Syntax, "Parsing Failed"_el, "Invalid input."_el};
         context.setLocation(el::unit::CodeLocation{el::unit::LineIndex::zero(), el::unit::ColumnIndex{99U}})
             .setCodeSnippet(el::text::CodeSnippet{std::move(lines), el::unit::LineIndex::zero(), "elcl"_el});
-        const auto rendered =
-            el::text::StringConverter{ConfError{std::move(context)}.diagnostic()->toString()}.toStdString();
+        const auto rendered = el::text::StringConverter{ConfError{std::move(context)}
+                                                            .diagnostic()
+                                                            ->toTextDocument(el::DiagnosticPolicy::interactive())
+                                                            .toString()}
+                                  .toStdString();
         requireContains(rendered, "1 │ abc");
         requireContains(rendered, "│   ▔");
     }
@@ -175,7 +198,9 @@ public:
         const auto error = ConfError{
             ConfErrorContext{ConfErrorCategory::IO, "Reading the Configuration Failed"_el, "Input failed."_el}, cause};
         const auto rendered =
-            el::text::StringConverter{el::err::DiagnosticHelper{error}.toDocument().toString()}.toStdString();
+            el::text::StringConverter{
+                el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString()}
+                .toStdString();
         requireContains(rendered, "Caused By");
         requireContains(rendered, "The source stream failed.");
         requireContains(rendered, "│   The source stream failed.");

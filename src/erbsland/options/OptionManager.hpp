@@ -4,10 +4,12 @@
 
 #include "OptionErrorContext_fwd.hpp"
 #include "OptionManager_fwd.hpp"
+#include "OptionParserFlag.hpp"
 #include "OptionResult.hpp"
 #include "Options_fwd.hpp"
 
 #include "../core/CommandLineArguments.hpp"
+#include "../err/DiagnosticPolicy.hpp"
 #include "../stream/TextOutputStream_fwd.hpp"
 #include "../text/TextDocument.hpp"
 
@@ -40,6 +42,17 @@ public: // accessors
     [[nodiscard]] auto options() const noexcept -> const OptionsPtr & { return _options; }
 
 public:
+    /// Split a raw command line into arguments without expansion or execution.
+    /// @param line Text containing whitespace-separated arguments with optional single or double quotes.
+    /// @param flags Only `BackslashEscapes` affects tokenization. Backslashes are literal by default.
+    /// @return The arguments as entered, without an implicit executable name.
+    /// @throws OptionError If a quote or escape is unfinished.
+    [[nodiscard]] static auto tokenize(const text::String &line, OptionParserFlags flags = {})
+        -> core::CommandLineArguments;
+    /// Parse a raw command line using the configured parser flags and executable path.
+    /// @param line Arguments after the executable name. The caller's text remains unchanged.
+    /// @return The usual parse result, including syntax errors for incomplete quoting or escaping.
+    [[nodiscard]] auto parseLine(const text::String &line) -> OptionResult;
     /// Parse already converted command line arguments.
     /// Calls all registered pre-hooks before parsing.
     /// Calls the affected post-hooks after parsing.
@@ -100,8 +113,10 @@ public:
     [[nodiscard]] auto versionDocument(const text::String &moduleName) const -> text::TextDocument;
     /// Build an option error document.
     /// @param errorContext Structured parser or validation error details.
+    /// @param policy Disclosure policy for the argument listing.
     /// @return A neutral document tree with the diagnostic message and optional source context.
-    [[nodiscard]] auto errorDocument(const OptionErrorContext &errorContext) const -> text::TextDocument;
+    [[nodiscard]] auto errorDocument(const OptionErrorContext &errorContext, err::DiagnosticPolicy policy) const
+        -> text::TextDocument;
 
 public: // convenience overloads
     /// Parse UTF-8 encoded command line arguments.

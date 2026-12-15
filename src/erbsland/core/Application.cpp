@@ -49,6 +49,7 @@ using namespace options;
 using namespace unit;
 using namespace text::literals;
 using namespace event;
+using stream::stdErrTarget;
 
 Application::Application() {
     _data = impl::ApplicationInstanceManager::instance()->registerUserInstance(this);
@@ -128,7 +129,7 @@ auto Application::runApplicationLifecycle() -> int {
         } else {
             exitCode = ExitCode::failure();
         }
-        _data->terminal().get()->renderSystemOutput(DiagnosticHelper{error}.toDocument());
+        reportError(error);
     } catch ([[maybe_unused]] const LogicFailure &error) {
         if (auto logging = _data->logging().getIfExists()) {
             logStream()->error("LOGIC FAILURE: "_el, error.toString());
@@ -144,6 +145,18 @@ auto Application::runApplicationLifecycle() -> int {
     }
     _exitCode = exitCode;
     return exitCode.toRawValue();
+}
+
+void Application::reportError(const std::exception &error) {
+    const auto output = stdErrTarget();
+    const auto document = DiagnosticHelper{error}.toDocument(DiagnosticPolicy::from(output));
+    _data->terminal().get()->renderToOutput(document, output);
+}
+
+void Application::reportError(const std::exception_ptr &error) {
+    const auto output = stdErrTarget();
+    const auto document = DiagnosticHelper::documentFromError(error, DiagnosticPolicy::from(output));
+    _data->terminal().get()->renderToOutput(document, output);
 }
 
 void Application::setInitializeFn(InitializeFn initializeFn) {

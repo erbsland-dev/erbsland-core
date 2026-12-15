@@ -84,6 +84,28 @@ Other exception types escape this boundary and terminate the worker.
 Programming errors, allocation failures, and thread-resource exhaustion are fatal; they are not discarded by the logging
 worker or its submission paths.
 
+Flushing Active Writers
+=======================
+
+``LogManager::flush()`` waits until the worker has processed the entries accepted through the call and attempted to
+flush every distinct active writer.
+This includes work already in progress and excludes later submissions.
+An explicit flush drains a paused queue through that point.
+The manager remains paused, with the usual queue pressure rules.
+A configuration change finishes the current batch and flushes retiring writers before closing them.
+
+``flushAsync(target, callback)`` reserves a completion on the target loop and returns without waiting.
+Even an empty queue completes asynchronously.
+Keep the target loop alive and running until delivery.
+An unavailable reservation raises ``EventQueueFullError``.
+Writer failures increment ``writerFailures``.
+Completion promises neither durable storage nor remote receipt.
+
+Call both methods before shutdown.
+A shutdown deadline may discard queued entries and still complete outstanding flush requests.
+Calling either method after shutdown begins or waiting synchronously on the logging worker raises ``LogicFailure``.
+Release terminal output guards and other writer locks before waiting.
+
 Interface
 =========
 

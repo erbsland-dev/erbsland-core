@@ -5,6 +5,7 @@
 
 #include <erbsland/CompressionError.hpp>
 #include <erbsland/CompressionErrorContext.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/RuntimeError.hpp>
 #include <erbsland/TextDocument.hpp>
@@ -52,7 +53,7 @@ public:
         const auto diagnostic = error.diagnostic();
 
         REQUIRE(diagnostic);
-        const auto text = diagnostic->toString();
+        const auto text = diagnostic->toString(el::DiagnosticPolicy::potentiallyStored());
         REQUIRE(text.contains("Compressed length is invalid"_el));
         REQUIRE(text.contains("The declared and decoded lengths differ."_el));
         REQUIRE(text.contains("reason"_el));
@@ -67,6 +68,9 @@ public:
         REQUIRE(error.reasonCode() == el::compression::CompressionErrorReason::MalformedData);
         REQUIRE_EQUAL(error.title(), "Compressed payload is malformed."_el);
         REQUIRE(error.description().isEmpty());
-        REQUIRE(error.diagnostic()->toTextDocument().toString().contains("Malformed data"_el));
+        REQUIRE(error.diagnostic()
+                ->toTextDocument(el::DiagnosticPolicy::potentiallyStored())
+                .toString()
+                .contains("Malformed data"_el));
     }
 };

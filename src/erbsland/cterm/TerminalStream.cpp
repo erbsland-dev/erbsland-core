@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "TerminalStream.hpp"
 
+#include "Terminal.hpp"
+
 #include "impl/TerminalStreamData.hpp"
 
 #include "../stream/impl/StreamBufferSizes.hpp"
@@ -24,6 +26,10 @@ using text::StringEncoding;
 TerminalStream::TerminalStream(TerminalPtr terminal, const BlockStyle style, const OutputStreamSettings settings) :
     _terminal{std::move(terminal)} {
     _data = std::make_shared<impl::TerminalStreamData>(_terminal, style, settings);
+}
+
+auto TerminalStream::isInteractive() const noexcept -> bool {
+    return _terminal != nullptr && _terminal->hasInteractiveOutput();
 }
 
 auto TerminalStream::create(TerminalPtr terminal, const BlockStyle style, const OutputStreamSettings settings)

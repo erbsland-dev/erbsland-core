@@ -412,7 +412,7 @@ Regular-expression parsing, diagnostics and execution failures are reported with
     try {
         const auto expression = re::RegEx::compile(pattern);
     } catch (const re::RegExError &error) {
-        log(error.diagnostic()->toString());
+        log(error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()));
     }
 
 Error Context

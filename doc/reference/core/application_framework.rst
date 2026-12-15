@@ -82,8 +82,15 @@ Native backends detect the available screen; ``TerminalFlag::VirtualTty`` preser
 ANSI through stdout even when redirected.
 Repeated calls leave the enabled terminal and its settings unchanged.
 
-Interactive and virtual terminals route Core's standard output through the terminal with default colors and standard
-error in bright red.
+Interactive and virtual terminals route Core's standard output through the terminal with default colors.
+Core uses the terminal's error style when native standard error shares that output device.
+A separate or redirected error stream receives diagnostics directly.
+Call ``reportError(error)`` with a caught ``std::exception`` or a captured ``std::exception_ptr`` to use the same
+reporting path as ``run()``.
+It selects the current standard error target once, derives the policy, renders the entire cause chain using the
+application style, and flushes that target.
+Reporting leaves the event loop and exit code unchanged.
+See :doc:`/topics/err/diagnostics`.
 The application restores the screen and standard-stream routing during cleanup.
 Customize construction through ``createAndInitializeTerminal(size, flags)`` while preserving the requested settings.
 See :doc:`/reference/cterm/terminal` for virtual input and screen dimensions.

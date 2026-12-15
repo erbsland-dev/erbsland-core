@@ -35,8 +35,15 @@ auto handleKeyConstraint(const ConstraintHandlerContext &context) -> ConstraintP
     KeyConstraint::KeyReferences keyReferences;
     for (const auto &keyReferenceValue : node->toValueList()) {
         try {
-            keyReferences.emplace_back(NamePath::fromText(keyReferenceValue->asText()));
+            const auto text = keyReferenceValue->asText();
+            keyReferences.push_back({NamePath::fromText(text), text});
         } catch (const ConfError &error) {
+            if (keyReferenceValue->isSecret()) {
+                throwValidationError(
+                    "Invalid name-path for key reference"_el,
+                    keyReferenceValue->namePath(),
+                    keyReferenceValue->location());
+            }
             throwValidationError(
                 text::StringFormat{"Invalid name-path for key reference: {}"_el}.build(error.description()),
                 keyReferenceValue->namePath(),

@@ -5,6 +5,7 @@
 #include "../i18n/DisplayTextTestLayer.hpp"
 
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/DisplayText.hpp>
 #include <erbsland/Exception.hpp>
 #include <erbsland/Literals.hpp>
@@ -24,22 +25,47 @@
 #include <exception>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 
 using namespace el::text::literals;
 
+static_assert(!std::is_default_constructible_v<el::DiagnosticPolicy>);
+static_assert(!std::is_constructible_v<el::DiagnosticPolicy, bool>);
+
 TESTED_TARGETS(
-    Diagnostic Exception PathError PathErrorContext StreamError StreamErrorContext PlatformError PlatformFailure
-        PosixErrorContext PlatformErrorCategory)
+    Diagnostic DiagnosticPolicy Exception PathError PathErrorContext StreamError StreamErrorContext PlatformError
+        PlatformFailure PosixErrorContext PlatformErrorCategory)
 class DiagnosticTest final : public el::UnitTest {
 public:
+    void testMarkedReasonAndFallbacks() {
+        auto scope = ApplicationTestScope<>{};
+        auto reason = el::String{"private reason"_el};
+        reason.markAsSensitive();
+        const auto error = el::err::Exception{reason};
+        REQUIRE_EQUAL(error.reason(), "***"_el);
+        REQUIRE_EQUAL(el::String{error.what()}, "***"_el);
+        REQUIRE_EQUAL(error.toString(), "***"_el);
+        for (const auto policy : {el::DiagnosticPolicy::interactive(), el::DiagnosticPolicy::potentiallyStored()}) {
+            REQUIRE_EQUAL(error.diagnostic()->toString(policy), "***"_el);
+            REQUIRE_FALSE(el::DiagnosticHelper{error}.toDocument(policy).toString().contains(reason));
+            REQUIRE_FALSE(el::DiagnosticHelper::documentFromError({}, policy).isEmpty());
+            REQUIRE_FALSE(el::DiagnosticHelper::documentFromError(std::make_exception_ptr(42), policy).isEmpty());
+            const auto foreign = std::make_exception_ptr(std::runtime_error{"foreign failure"});
+            REQUIRE(el::DiagnosticHelper::documentFromError(foreign, policy).toString().contains("foreign failure"_el));
+        }
+    }
+
     void testDefaultExceptionDiagnostic() {
         auto applicationScope = ApplicationTestScope<>{};
         const auto error = el::err::Exception{"Broken value"_el};
         const auto diagnostic = error.diagnostic();
 
         REQUIRE(diagnostic);
-        REQUIRE_EQUAL(toStdString(diagnostic->toString()), std::string{"Broken value"});
-        REQUIRE_EQUAL(toStdString(diagnostic->toTextDocument().toString()), std::string{"\n  Error: Broken value"});
+        REQUIRE_EQUAL(
+            toStdString(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored())), std::string{"Broken value"});
+        REQUIRE_EQUAL(
+            toStdString(diagnostic->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString()),
+            std::string{"\n  Error: Broken value"});
         REQUIRE(diagnostic->sourceName().isEmpty());
         REQUIRE(diagnostic->sourcePath().isEmpty());
         REQUIRE(diagnostic->location().line().isNoIndex());
@@ -54,8 +80,10 @@ public:
         REQUIRE_EQUAL(failure.context(), context);
         REQUIRE(failure.hasCause());
         REQUIRE(failure.cause() == cause);
-        REQUIRE_EQUAL(failure.diagnostic()->toString(), "Native wake failed"_el);
-        const auto text = toStdString(el::err::DiagnosticHelper{failure}.toDocument().toString());
+        REQUIRE_EQUAL(
+            failure.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()), "Native wake failed"_el);
+        const auto text = toStdString(
+            el::err::DiagnosticHelper{failure}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
         WITH_CONTEXT(requireContains(text, "Native wake failed"));
         WITH_CONTEXT(requireContains(text, "errno"));
         WITH_CONTEXT(requireContains(text, "Bad descriptor"));
@@ -67,7 +95,9 @@ public:
         const auto failure = el::system::PlatformFailure{"Native wake failed"_el};
         REQUIRE(failure.context() == nullptr);
         REQUIRE_FALSE(failure.hasCause());
-        REQUIRE_EQUAL(failure.diagnostic()->toTextDocument().toString(), "\n  Error: Native wake failed"_el);
+        REQUIRE_EQUAL(
+            failure.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString(),
+            "\n  Error: Native wake failed"_el);
     }
 
     void testParseErrorDiagnosticLocation() {
@@ -77,7 +107,9 @@ public:
 
         REQUIRE(diagnostic);
         REQUIRE_EQUAL(diagnostic->location().position(), el::unit::CpIndex{4U});
-        REQUIRE_EQUAL(toStdString(diagnostic->toString()), std::string{"Invalid integer at code point 4"});
+        REQUIRE_EQUAL(
+            toStdString(diagnostic->toString(el::DiagnosticPolicy::potentiallyStored())),
+            std::string{"Invalid integer at code point 4"});
     }
 
     void testPathDiagnosticPathMetadata() {
@@ -89,7 +121,7 @@ public:
 
         REQUIRE(diagnostic);
         REQUIRE_EQUAL(toStdString(diagnostic->sourcePath()), std::string{"/tmp/missing.txt"});
-        const auto document = diagnostic->toTextDocument();
+        const auto document = diagnostic->toTextDocument(el::DiagnosticPolicy::potentiallyStored());
         const auto text = toStdString(document.toString());
         WITH_CONTEXT(requireContains(text, "File could not be read"));
         WITH_CONTEXT(requireContains(text, "path"));
@@ -111,7 +143,8 @@ public:
         REQUIRE_EQUAL(error.platformContext(), context);
         REQUIRE_EQUAL(error.help(), "Check that the path is correct and that every parent directory exists."_el);
 
-        const auto text = toStdString(el::err::DiagnosticHelper{error}.toDocument().toString());
+        const auto text = toStdString(
+            el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
 
         WITH_CONTEXT(requireContains(text, "File could not be read"));
         WITH_CONTEXT(requireContains(text, "The file is unavailable."));
@@ -136,7 +169,8 @@ public:
             .setHelp("Choose another destination."_el)
             .setPlatformContext(std::make_shared<const el::system::impl::PosixErrorContext>(17, "Exists"_el));
         const auto error = el::path::PathError{context};
-        const auto text = toStdString(error.diagnostic()->toTextDocument().toString());
+        const auto text =
+            toStdString(error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
 
         REQUIRE_EQUAL(error.sourcePath(), "/from/a"_el);
         REQUIRE_EQUAL(error.targetPath(), "/to/b"_el);
@@ -149,13 +183,15 @@ public:
     void testPathContextNoPathAndTargetOnlyLabels() {
         auto applicationScope = ApplicationTestScope<>{};
         const auto noPath = el::path::PathError{el::path::PathErrorContext{"Path operation failed"_el}};
-        const auto noPathText = toStdString(noPath.diagnostic()->toTextDocument().toString());
+        const auto noPathText =
+            toStdString(noPath.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
         WITH_CONTEXT(requireMissing(noPathText, "target path"));
         WITH_CONTEXT(requireMissing(noPathText, "source path"));
 
         const auto targetOnly = el::path::PathError{
             el::path::PathErrorContext{"Output could not be created"_el}.setTargetPath("/tmp/output"_el)};
-        const auto targetText = toStdString(targetOnly.diagnostic()->toTextDocument().toString());
+        const auto targetText =
+            toStdString(targetOnly.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
         WITH_CONTEXT(requireContains(targetText, "target path"));
         WITH_CONTEXT(requireContains(targetText, "/tmp/output"));
         WITH_CONTEXT(requireMissing(targetText, "source path"));
@@ -167,7 +203,8 @@ public:
         auto error = el::path::PathError{el::path::PathErrorContext{"Path operation failed"_el}, cause};
 
         REQUIRE(error.hasCause());
-        const auto text = toStdString(el::err::DiagnosticHelper{error}.toDocument().toString());
+        const auto text = toStdString(
+            el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
         WITH_CONTEXT(requireContains(text, "Caused By"));
         WITH_CONTEXT(requireContains(text, "Configuration lookup failed"));
     }
@@ -189,7 +226,7 @@ public:
         REQUIRE_EQUAL(error.help(), "Check the stream permissions and access rights."_el);
         const auto diagnostic = error.diagnostic();
         REQUIRE_EQUAL(diagnostic->sourcePath(), "/tmp/output.dat"_el);
-        const auto document = diagnostic->toTextDocument();
+        const auto document = diagnostic->toTextDocument(el::DiagnosticPolicy::potentiallyStored());
         const auto text = toStdString(document.toString());
         WITH_CONTEXT(requireContains(text, "Stream could not be opened"));
         WITH_CONTEXT(requireContains(text, "The native open operation failed."));
@@ -211,7 +248,7 @@ public:
         const auto error = el::path::PathError{el::path::PathErrorContext{"Path operation failed"_el}
                 .setSourcePath(unsafePath)
                 .setPlatformContext(platform)};
-        const auto document = error.diagnostic()->toTextDocument();
+        const auto document = error.diagnostic()->toTextDocument(el::DiagnosticPolicy::potentiallyStored());
         const auto text = toStdString(document.toString());
 
         REQUIRE(document.root()->contains(el::text::TextNodeType::EscapeSequence));
@@ -226,7 +263,8 @@ public:
         message.push_back('\x1b');
         message += "message";
         const auto error = std::runtime_error{message};
-        const auto text = toStdString(el::err::DiagnosticHelper{error}.toDocument().toString());
+        const auto text = toStdString(
+            el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
 
         WITH_CONTEXT(requireMissing(text, '\x1b'));
         WITH_CONTEXT(requireContains(text, "foreign\\u{1b}message"));
@@ -240,7 +278,8 @@ public:
             {""_el, "caused_by_heading"_el, "Reason Chain"_el},
         };
 
-        const auto text = toStdString(el::err::DiagnosticHelper{error}.toDocument().toString());
+        const auto text = toStdString(
+            el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString());
 
         WITH_CONTEXT(requireContains(text, "Reason Chain"));
         WITH_CONTEXT(requireContains(text, "Underlying failure"));
@@ -252,7 +291,7 @@ public:
         auto cause = std::make_exception_ptr(el::err::Exception{"Underlying failure"_el, nested});
         auto error = el::err::Exception{"Top-level failure"_el, cause};
 
-        const auto document = el::err::DiagnosticHelper{error}.toDocument();
+        const auto document = el::err::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::potentiallyStored());
         const auto &rootChildren = document.root()->children();
         using NodeIndex = el::text::TextNodeList::Index;
 

@@ -95,6 +95,10 @@ Secret Configuration Values and Sensitive Storage
 
 A rule marked with ``is_secret`` causes :cpp:func:`Value::isSecret() <erbsland::conf::Value::isSecret>` to return
 ``true`` on the validated value.
+Text backed by a sensitive string also reports ``isSecret()``, even before validation or under a rule with
+``is_secret: no``.
+A single sensitive placeholder marks the entire text value, including surrounding literal text.
+See :ref:`diagnostic-source-excerpts` for the handling of source excerpts.
 This marker lets generic code omit the value from a configuration dump, replace it with a fixed placeholder, or route it
 into secret-aware storage without knowing every sensitive name path in advance.
 

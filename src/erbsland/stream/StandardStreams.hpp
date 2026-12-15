@@ -24,6 +24,10 @@ namespace erbsland::stream {
 /// @return The standard error stream.
 /// @throws stream::StreamError If the process standard error stream is not available.
 [[nodiscard]] auto stdErr() -> TextOutputStreamPtr;
+/// Acquire the current standard error target for one report, independent of subsequent Core redirects.
+/// @return The selected output stream. Leave closing and aborting it to its owner.
+/// @throws stream::StreamError If the standard error target cannot be resolved.
+[[nodiscard]] auto stdErrTarget() -> TextOutputStreamPtr;
 /// Replace the process standard input stream for the lifetime of the returned guard.
 /// Existing pointers returned by `stdIn()` keep using the active replacement.
 /// @param input The replacement input stream.
@@ -34,20 +38,20 @@ namespace erbsland::stream {
 /// Existing pointers returned by `stdOut()` keep using the active replacement.
 /// @param output The replacement output stream.
 /// @return The guard that restores the previous output stream target.
-/// @throws stream::StreamError If `output` is empty.
+/// @throws stream::StreamError If `output` is empty or creates a redirection cycle.
 [[nodiscard]] auto redirectStdOut(TextOutputStreamPtr output) -> StandardStreamRedirect;
 /// Replace the process standard error stream for the lifetime of the returned guard.
 /// Existing pointers returned by `stdErr()` keep using the active replacement.
 /// @param error The replacement error stream.
 /// @return The guard that restores the previous error stream target.
-/// @throws stream::StreamError If `error` is empty.
+/// @throws stream::StreamError If `error` is empty or creates a redirection cycle.
 [[nodiscard]] auto redirectStdErr(TextOutputStreamPtr error) -> StandardStreamRedirect;
 /// Replace both process standard text streams for the lifetime of the returned guard.
 /// Existing pointers returned by `stdOut()` and `stdErr()` keep using the active replacements.
 /// @param output The replacement output stream.
 /// @param error The replacement error stream.
 /// @return The guard that restores both previous stream targets.
-/// @throws stream::StreamError If a replacement stream is empty.
+/// @throws stream::StreamError If a replacement stream is empty or creates a redirection cycle.
 [[nodiscard]] auto redirectStandardStreams(TextOutputStreamPtr output, TextOutputStreamPtr error)
     -> StandardStreamRedirect;
 

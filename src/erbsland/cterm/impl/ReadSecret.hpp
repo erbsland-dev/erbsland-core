@@ -7,6 +7,7 @@
 #include "../ReadSecret.hpp"
 
 #include <array>
+#include <utility>
 
 namespace erbsland::cterm::impl {
 
@@ -28,10 +29,16 @@ public:
     ~ReadSecret() override;
 
 public: // implement cterm::ReadSecret
-    void start() override;
-    [[nodiscard]] auto update() -> ReadLineResult override;
-    [[nodiscard]] auto waitForInput() -> ReadLineResult override;
-    void stop() noexcept override;
+    [[nodiscard]] auto waitForInput() -> ReadLineResult override { return waitForInputBase(); }
+    [[nodiscard]] auto events() -> ReadLineEventEditor & override {
+        if (!ownerLoop()) {
+            bindOwnerLoop(event::currentLoop());
+        }
+        verifyCurrentOwnerLoop();
+        return eventsBase(shared_from_this());
+    }
+    void start() override { startAsync(events()); }
+    void cancel() override { cancelAsync(); }
     [[nodiscard]] auto isActive() const noexcept -> bool override { return isActiveBase(); }
 
 private:
@@ -56,10 +63,8 @@ private: // implement ReadLineBase storage
 private:
     /// Erase a character range from protected storage.
     void eraseCharacters(std::size_t begin, std::size_t count) noexcept;
-    /// Build a result with the current committed secret.
-    [[nodiscard]] auto result(ReadLineStatus status) const -> ReadLineResult;
-    /// Discard pending terminal input after a secret operation.
-    void purgePendingInput() noexcept;
+    [[nodiscard]] auto takeCommittedText() -> text::String override { return std::exchange(_committed, {}); }
+    void purgePendingInput() noexcept override;
 
 private:
     std::array<text::Char, 1024U> _characters{}; ///< Fixed protected code-point storage.

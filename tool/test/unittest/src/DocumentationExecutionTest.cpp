@@ -15,6 +15,10 @@ public:
     void testArgumentsDoNotExpandShellSyntax() {
         REQUIRE_EQUAL(
             tool::doc::impl::DemoExecutor::arguments("demo 'one value' \"two values\""_el).count(), el::ItemCount{3});
+        REQUIRE_EQUAL(
+            tool::doc::impl::DemoExecutor::arguments(R"(demo a\ b 'a\b' $HOME)"_el),
+            (el::StringList{"demo"_el, "a b"_el, "a\\b"_el, "$HOME"_el}));
+        REQUIRE_THROWS(tool::doc::impl::DemoExecutor::arguments("demo \\"_el));
         REQUIRE_THROWS(tool::doc::impl::DemoExecutor::arguments("demo 'unfinished"_el));
     }
 

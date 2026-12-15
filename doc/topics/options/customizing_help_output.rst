@@ -202,7 +202,7 @@ The manager can build neutral documents without displaying them:
 
 * :cpp:func:`helpDocument() <erbsland::options::OptionManager::helpDocument>` builds help for the root or a module,
 * :cpp:func:`versionDocument() <erbsland::options::OptionManager::versionDocument>` builds version output,
-* :cpp:func:`errorDocument() <erbsland::options::OptionManager::errorDocument>` builds an option diagnostic.
+* :cpp:func:`errorDocument(context, policy) <erbsland::options::OptionManager::errorDocument>` builds an option diagnostic.
 
 The document can be converted to plain text with ``toString()`` or passed to a terminal document renderer.
 Manual rendering is useful for tests, embedded command interpreters, graphical shells, and tools that collect

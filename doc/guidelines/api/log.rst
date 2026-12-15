@@ -45,6 +45,7 @@ Manager Patterns
     T::create([options]) -> LogManagerPtr // create standalone manager without writers
     o.rootStream()/createStream(path[, section]) -> LogStreamPtr // access producer endpoints
     o.setConfiguration(configuration) // synchronously replace the active snapshot
+    o.flush()/flushAsync(target, callback) // wait for earlier output or schedule completion on an event loop
     o.pause()/resume()/shutdown() // control worker draining and lifecycle
     o.statistics() -> LogManagerStatistics // read accepted, written, dropped, and failure counters
 

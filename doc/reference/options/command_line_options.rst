@@ -119,6 +119,29 @@ A valued occurrence stores only the declared type.
 Definitions using ``AcceptAsFlag`` must be named, non-positional, and accept exactly one value.
 The flag has no additional effect on ``OptionType::Flag`` and no option-set behavior.
 
+Raw Command Lines
+~~~~~~~~~~~~~~~~~
+
+``OptionManager::tokenize(line, flags)`` returns the words present in the line.
+ASCII whitespace separates words outside single or double quotes.
+Quotes can delimit an empty word or form part of a word.
+Adjacent fragments join without a separator.
+The tokenizer performs no expansion or execution.
+
+Backslashes are literal by default.
+With ``OptionParserFlag::BackslashEscapes``, a backslash outside single quotes makes the next character literal,
+including whitespace or a double quote.
+An unfinished quote or escape raises ``OptionError`` with reason ``SyntaxError``.
+The diagnostic omits the input line.
+
+``OptionManager::parseLine(line)`` uses the configured parser flags and inserts the configured executable path at
+argument index zero.
+It returns tokenization failures as an error result.
+The usual parser rules for modules, help, argument limits and sensitive values apply to the converted arguments.
+Sensitive locations refer to those arguments.
+The caller retains the original line unchanged.
+Parsing an existing argument list or native argument vector always preserves backslashes.
+
 Built-in Requests
 ~~~~~~~~~~~~~~~~~
 
@@ -397,6 +420,9 @@ Diagnostic titles describe the user-facing problem, while descriptions explain i
 Default wording comes from ``DisplayText``; application-authored callback titles remain unchanged.
 Malformed help selectors use the title ``Invalid help keyword`` and are never echoed in a diagnostic.
 The built-in parser escapes command-line values before inserting them into explanatory messages.
+The argument listing appears on interactive standard error.
+Pass ``DiagnosticPolicy::interactive()`` to ``errorDocument(context, policy)`` to include it or
+``DiagnosticPolicy::potentiallyStored()`` to keep only the error details and location.
 Command-line snippets escape every displayed argument and calculate marker ranges from that escaped representation, so a
 visible sequence such as ``\\033`` is covered by the marker in full.
 The executable name derived from ``argv[0]`` is escaped in usage and full-help commands as well.

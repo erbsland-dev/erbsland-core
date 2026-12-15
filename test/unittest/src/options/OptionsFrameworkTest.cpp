@@ -4,6 +4,7 @@
 #include "../core/ApplicationTestScope.hpp"
 
 #include <erbsland/CommandLineArguments.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/Option.hpp>
 #include <erbsland/OptionChoice.hpp>
@@ -489,6 +490,8 @@ public:
         REQUIRE(errorResult.status() == OptionResultStatus::Error);
         REQUIRE(errorResult.errorContext().has_value());
         REQUIRE(errorResult.errorContext()->reason() == OptionErrorReason::UnknownName);
-        REQUIRE_FALSE(manager.errorDocument(errorResult.errorContext().value()).isEmpty());
+        REQUIRE_FALSE(
+            manager.errorDocument(errorResult.errorContext().value(), el::DiagnosticPolicy::potentiallyStored())
+                .isEmpty());
     }
 };

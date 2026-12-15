@@ -5,6 +5,7 @@
 #include "impl/PreCommitProbeTypes.hpp"
 
 #include <erbsland/ApplicationError.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/EnvironmentVariables.hpp>
 #include <erbsland/PathContent.hpp>
 #include <erbsland/PathInfo.hpp>
@@ -145,7 +146,9 @@ public:
             state.verify();
             REQUIRE(false);
         } catch (const el::ApplicationError &error) {
-            REQUIRE(error.diagnostic()->toString().contains("Command Output Truncated"_el));
+            REQUIRE(error.diagnostic()
+                    ->toString(el::DiagnosticPolicy::potentiallyStored())
+                    .contains("Command Output Truncated"_el));
         }
     }
 

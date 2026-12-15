@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Tobias Erbsland - https://erbsland.dev
 // SPDX-License-Identifier: Apache-2.0
 
+#include <erbsland/CurrentLoop.hpp>
+#include <erbsland/EventLoop.hpp>
+#include <erbsland/EventLoopOptions.hpp>
 #include <erbsland/IsoTimeFormat.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/log/impl/LastErrorsLogWriter.hpp>
 #include <erbsland/LogConfiguration.hpp>
 #include <erbsland/LogFileMode.hpp>
 #include <erbsland/LogFileRotation.hpp>
+#include <erbsland/LogicFailure.hpp>
 #include <erbsland/LogLevel.hpp>
 #include <erbsland/LogLevelFormat.hpp>
 #include <erbsland/LogLine.hpp>
@@ -44,6 +48,10 @@ public:
         lines.append(line->text());
         condition.notify_all();
     }
+
+    void flush() override { flushPositions.push_back(entries.size()); }
+
+    std::vector<std::size_t> flushPositions;
 
     [[nodiscard]] auto waitForEntries(const std::size_t count) -> bool {
         auto lock = std::unique_lock{mutex};
@@ -267,6 +275,97 @@ public:
         REQUIRE_EQUAL(writer->entries.front()->message(), "value=42, state=true"_el);
     }
 
+    void testFlushPausedQueueAndReservedDelivery() {
+        const auto loop = el::event::EventLoop::create(el::event::EventLoopOptions{}.setMaximumQueuedEvents(1));
+        const auto manager = el::log::LogManager::create();
+        const auto writer = std::make_shared<CaptureWriter>();
+        manager->setConfiguration(el::log::LogConfiguration{}.addWriter(writer));
+        manager->pause();
+        auto calls = 0;
+        loop->invoke([]() -> void {});
+        manager->flushAsync(loop, [&]() -> void {
+            REQUIRE(el::event::currentLoop() == loop);
+            ++calls;
+        });
+        manager->rootStream()->info("first"_el);
+        manager->flushAsync(loop, [&]() -> void {
+            REQUIRE_EQUAL(calls, 1);
+            ++calls;
+        });
+        manager->rootStream()->info("second"_el);
+        manager->flush();
+        manager->rootStream()->info("held"_el);
+        REQUIRE_EQUAL(calls, 0);
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE_EQUAL(calls, 2);
+        REQUIRE_EQUAL(manager->statistics().queuedEntries, std::size_t{1});
+        REQUIRE_EQUAL(writer->flushPositions, (std::vector<std::size_t>{0, 1, 2}));
+        manager->resume();
+        manager->flush();
+        REQUIRE_EQUAL(writer->entries.size(), std::size_t{3});
+        manager->shutdown();
+        REQUIRE_THROWS_AS(el::err::LogicFailure, manager->flush());
+        REQUIRE_THROWS_AS(el::err::LogicFailure, manager->flushAsync(loop, []() -> void {}));
+    }
+
+    void testFlushWaitsForActiveWriterAndSplitsBatches() {
+        const auto loop = el::event::EventLoop::create();
+        const auto manager = el::log::LogManager::create();
+        const auto blocked = std::make_shared<BlockingWriter>();
+        const auto writer = std::make_shared<CaptureWriter>();
+        manager->setConfiguration(el::log::LogConfiguration{}.addWriter(blocked).addWriter(writer));
+        manager->rootStream()->info("in flight"_el);
+        blocked->waitUntilEntered();
+        auto done = false;
+        manager->flushAsync(loop, [&]() -> void { done = true; });
+        auto producer = std::thread{[&]() -> void {
+            manager->rootStream()->info("second"_el);
+            manager->flushAsync(loop, []() -> void {});
+            manager->rootStream()->info("third"_el);
+        }};
+        producer.join();
+        static_cast<void>(loop->runUntilIdle());
+        const auto early = done;
+        blocked->release();
+        manager->flush();
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE_FALSE(early);
+        REQUIRE(done);
+        REQUIRE_EQUAL(writer->flushPositions, (std::vector<std::size_t>{1, 2, 3}));
+    }
+
+    void testFlushFilteredAndFailedWriters() {
+        class FlushWriter final : public el::log::LogWriter {
+        public:
+            void write(const el::log::LogEntryConstPtr &, const el::log::LogLineConstPtr &) override {}
+            void flush() override {
+                try {
+                    manager->flush();
+                } catch (const el::err::LogicFailure &) {
+                    rejected = true;
+                }
+                throw el::StreamError{el::StreamErrorContext{"Flush failed"_el, "Simulated failure."_el}};
+            }
+            el::log::LogManager *manager{};
+            bool rejected{};
+        };
+        const auto manager = el::log::LogManager::create();
+        const auto fail = std::make_shared<FlushWriter>();
+        fail->manager = manager.get();
+        const auto writer = std::make_shared<CaptureWriter>();
+        const auto filter = el::log::LogWriterFilter{}.setAcceptedLevels(el::log::LogLevel::Error);
+        auto config = el::log::LogConfiguration{};
+        config.addWriter(fail, filter).addWriter(writer, filter).addWriter(writer, filter);
+        manager->setConfiguration(std::move(config));
+        manager->rootStream()->info("filtered"_el);
+        manager->flush();
+        REQUIRE(fail->rejected);
+        REQUIRE_EQUAL(writer->flushPositions, (std::vector<std::size_t>{0}));
+        REQUIRE_EQUAL(manager->statistics().writerFailures, uint64_t{1});
+        REQUIRE_EQUAL(manager->statistics().writtenEntries, uint64_t{0});
+        manager->shutdown();
+    }
+
     void testPausedEntriesUseReplacementConfiguration() {
         const auto manager = el::log::LogManager::create();
         const auto oldWriter = std::make_shared<CaptureWriter>();
@@ -300,9 +399,15 @@ public:
             manager->setConfiguration(el::log::LogConfiguration{}.addWriter(newWriter, {}, newFormat));
         }};
         std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        const auto loop = el::event::EventLoop::create();
+        auto done = false;
+        manager->flushAsync(loop, [&]() -> void { done = true; });
         oldWriter->release();
         reconfigureThread.join();
         manager->shutdown();
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE(done);
+        REQUIRE_EQUAL(newWriter->flushPositions.front(), std::size_t{1});
 
         REQUIRE_EQUAL(oldWriter->written, std::size_t{1U});
         REQUIRE_EQUAL(oldWriter->writtenLine, "old: current"_el);
@@ -323,6 +428,9 @@ public:
         writer->waitUntilEntered();
         manager->rootStream()->info("queued-one"_el);
         manager->rootStream()->info("queued-two"_el);
+        const auto loop = el::event::EventLoop::create();
+        auto done = false;
+        manager->flushAsync(loop, [&]() -> void { done = true; });
 
         auto shutdownThread = std::thread{[&]() -> void { manager->shutdown(); }};
         const auto waitDeadline = std::chrono::steady_clock::now() + std::chrono::seconds{1};
@@ -331,6 +439,8 @@ public:
         }
         writer->release();
         shutdownThread.join();
+        static_cast<void>(loop->runUntilIdle());
+        REQUIRE(done);
 
         const auto statistics = manager->statistics();
         REQUIRE_EQUAL(statistics.acceptedEntries, uint64_t{3U});

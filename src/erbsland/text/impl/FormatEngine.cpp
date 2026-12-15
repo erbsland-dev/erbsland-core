@@ -14,6 +14,9 @@ namespace erbsland::text::impl {
 using namespace text::literals;
 
 auto compileFormat(const U8String &pattern) -> FormatDataPtr {
+    if (pattern.isSensitive()) {
+        throw FormatError("Sensitive text cannot be used as a format pattern"_el);
+    }
     return FormatParser{pattern}.parse();
 }
 

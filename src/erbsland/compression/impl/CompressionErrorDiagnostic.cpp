@@ -3,9 +3,7 @@
 #include "CompressionErrorDiagnostic.hpp"
 
 #include "../../err/ErrorDocumentBuilder.hpp"
-#include "../../err/RuntimeError.hpp"
 #include "../../text/Literals.hpp"
-#include "../../text/PlainTextRenderer.hpp"
 #include "../../text/TextDocument.hpp"
 #include "../../text/TextNode.hpp"
 #include "../../text/TextNodeType.hpp"
@@ -21,22 +19,13 @@ CompressionErrorDiagnostic::CompressionErrorDiagnostic(CompressionErrorContext c
     _context{std::move(context)} {
 }
 
-auto CompressionErrorDiagnostic::toString() const noexcept -> String {
-    try {
-        return PlainTextRenderer{toTextDocument()}.build();
-    } catch (const err::RuntimeError &) {
-        return _context.title();
-    }
-}
-
-auto CompressionErrorDiagnostic::toTextDocument() const -> TextDocument {
-    auto builder = err::ErrorDocumentBuilder{_context.title(), _context.description()};
+void CompressionErrorDiagnostic::buildDocument(err::ErrorDocumentBuilder &builder) const {
+    builder.addTitle(_context.title(), _context.description());
     builder.addSection("Details"_el);
     auto list = builder.root()->add(TextNodeType::FieldList);
     auto item = list->add(TextNodeType::FieldItem);
     item->add(TextNodeType::FieldLabel)->addText("reason"_el);
     item->add(TextNodeType::FieldContent)->addText(reasonName(_context.reason()));
-    return builder.takeDocument();
 }
 
 auto CompressionErrorDiagnostic::reasonName(const CompressionErrorReason reason) noexcept -> String {

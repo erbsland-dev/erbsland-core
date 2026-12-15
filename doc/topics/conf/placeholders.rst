@@ -414,8 +414,10 @@ Restricting Placeholder Sources and Filters
 Register only sources and filters that a document actually needs.
 A source is an application capability: if it can read secrets, inspect the environment, or query another subsystem,
 every configuration accepted by that parser can request those operations.
-Validate parameters inside the source, return only the required text, and avoid including sensitive values in error
-messages.
+Validate parameters inside the source and mark each secret result with ``String::markAsSensitive()``.
+The receiving configuration text then reports ``Value::isSecret()``, including after filtering.
+Sources and filters must keep resolved secrets out of error messages and any exception they attach as a cause.
+See :ref:`diagnostic-source-excerpts` for how Core displays the original expression.
 
 The library also provides common components.
 :doc:`/topics/text_placeholders/built_in_sources` describes the environment-variable and application-variable sources.

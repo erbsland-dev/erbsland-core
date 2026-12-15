@@ -30,6 +30,15 @@ public:
     // the user code. See `DocumentBuilderImplTest` and `DocumentBuilderStorageTest` for extensive tests
     // of the builder logic.
 
+    void testProgrammaticSensitiveText() {
+        auto value = el::String{"stored test value"_el};
+        value.markAsSensitive();
+        builder.addSectionMap("main"_el);
+        builder.addText("value"_el, value);
+        doc = builder.getDocumentAndReset();
+        REQUIRE(doc->valueOrThrow("main.value"_el)->isSecret());
+    }
+
     auto additionalErrorMessages() -> std::string override {
         try {
             std::string result;

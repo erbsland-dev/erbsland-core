@@ -9,6 +9,7 @@
 #include <erbsland/ColumnIndex.hpp>
 #include <erbsland/cterm/TerminalDocumentRenderer.hpp>
 #include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/LineIndex.hpp>
 #include <erbsland/StandardStreams.hpp>
 
@@ -24,7 +25,7 @@ void renderDiagnosticDocument() {
     context.setSourcePath("scores/朝の合奏.music"_el)
         .setCodeLocation(el::CodeLocation{el::LineIndex{6}, el::ColumnIndex{14}});
     const auto error = el::ApplicationError{std::move(context), {}};
-    const auto document = el::DiagnosticHelper{error}.toDocument();
+    const auto document = el::DiagnosticHelper{error}.toDocument(el::DiagnosticPolicy::from(el::stdOut()));
 
     el::io::printLine("--- Plain text ---"_el);
     el::io::printLine(document.toString());

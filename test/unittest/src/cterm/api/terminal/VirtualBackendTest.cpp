@@ -13,7 +13,9 @@ public:
         const auto second = Backend::createPlatformDefault(TerminalFlag::VirtualTty | TerminalFlag::NoSignalHandling);
         REQUIRE(first != second);
         REQUIRE_FALSE(first->isInteractive());
+        const auto interactiveOutput = first->hasInteractiveOutput();
         first->initializePlatform();
+        REQUIRE_EQUAL(first->hasInteractiveOutput(), interactiveOutput);
         REQUIRE(first->isInteractive());
         REQUIRE_FALSE(second->isInteractive());
         REQUIRE(first->supportsColorCodes());

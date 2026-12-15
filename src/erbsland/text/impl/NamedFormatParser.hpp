@@ -40,6 +40,7 @@ class NamedFormatParser final {
         Style,
         Capitalization,
         Separator,
+        ExposeSensitive,
         Truncate,
     };
 

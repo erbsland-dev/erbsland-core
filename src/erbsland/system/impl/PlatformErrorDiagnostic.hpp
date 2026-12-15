@@ -17,8 +17,10 @@ public:
     PlatformErrorDiagnostic(text::String title, PlatformErrorContextConstPtr context) noexcept;
 
 public: // implement Diagnostic
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+    [[nodiscard]] auto toString(err::DiagnosticPolicy policy) const noexcept -> text::String override;
+
+protected: // implement Diagnostic
+    void buildDocument(err::ErrorDocumentBuilder &builder) const override;
 
 private:
     text::String _title;

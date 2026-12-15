@@ -22,6 +22,8 @@ Virtual Terminals
 ``TerminalFlag::VirtualTty`` selects an independent ANSI stdout backend on every platform.
 It bypasses native terminal detection, console setup, signal registration, and input.
 After ``initializeScreen()``, ``isInteractive()`` returns true even when stdout is a pipe or file.
+``Terminal::hasInteractiveOutput()`` reports whether the output destination is an interactive terminal.
+A virtual terminal captured in a file or pipe reports false for this check.
 The constructor size remains in effect until ``setSize()`` changes it; ``testScreenSize()`` preserves that size.
 Use the regular screen lifecycle to emit cursor visibility and alternate-screen restoration sequences.
 

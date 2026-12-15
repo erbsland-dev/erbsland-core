@@ -7,6 +7,8 @@
 
 #include "../utilities/InternalError.hpp"
 
+#include "../../../text/StringFormat.hpp"
+
 namespace erbsland::conf::impl {
 
 using namespace text;
@@ -87,9 +89,9 @@ void DocumentValidator::throwExpectedVsActual(const RulePtr &rule, const ValuePt
     impl::throwExpectedVsActual(rule, value, _version);
 }
 
-auto DocumentValidator::errorNamePathsOr(const NamePathList &paths, const bool forNegation) -> String {
+auto DocumentValidator::errorNamePathsOr(const RulePathList &paths, const bool forNegation) -> String {
 
-    StringEditor result;
+    StringList result;
     if (paths.size() > 1) {
         if (forNegation) {
             result.append("configure none of "_el);
@@ -101,19 +103,17 @@ auto DocumentValidator::errorNamePathsOr(const NamePathList &paths, const bool f
             result.append("not configure "_el);
         }
     }
-    result.append("'"_el);
     for (std::size_t i = 0; i != paths.size(); ++i) {
-        result.append(paths[i].toText());
+        result.append(StringFormat{"'{}'"_el}.build(paths[i].toText()));
         if (i < paths.size() - 1) {
             if (i == paths.size() - 2) {
-                result.append("', or '"_el);
+                result.append(", or "_el);
             } else {
-                result.append("', '"_el);
+                result.append(", "_el);
             }
         }
     }
-    result.append("'"_el);
-    return result;
+    return result.join(""_el);
 }
 
 }

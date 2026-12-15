@@ -3,6 +3,7 @@
 #pragma once
 
 #include "KeyDefinition_fwd.hpp"
+#include "RulePath.hpp"
 
 #include "../../../text/CaseSensitivity.hpp"
 #include "../../Location.hpp"
@@ -18,7 +19,7 @@ namespace erbsland::conf::impl {
 class KeyDefinition {
 public:
     /// Symbolic value paths relative to the section owning this definition.
-    using Keys = NamePathList;
+    using Keys = RulePathList;
 
 public:
     /// Create a definition for a configured key entry.
@@ -55,18 +56,18 @@ public: // resolved paths
     /// Get the list path relative to the owning section after successful finalization.
     [[nodiscard]] auto listPath() const noexcept -> const NamePath & { return _listPath; }
     /// Get the paths relative to each list entry after successful finalization, in key order.
-    [[nodiscard]] auto entryValuePaths() const noexcept -> const NamePathList & { return _entryValuePaths; }
+    [[nodiscard]] auto entryValuePaths() const noexcept -> const RulePathList & { return _entryValuePaths; }
     /// Publish paths after validating every component of this definition.
     /// @param listPath The non-empty path to the shared section list, relative to the owning section.
     /// @param entryValuePaths One non-empty entry-relative path per original key.
-    void setResolvedPaths(NamePath listPath, NamePathList entryValuePaths) {
+    void setResolvedPaths(NamePath listPath, RulePathList entryValuePaths) {
         _listPath = std::move(listPath);
         _entryValuePaths = std::move(entryValuePaths);
     }
 
 private:
     NamePath _listPath;                          ///< Finalized list path; empty until definition validation succeeds.
-    NamePathList _entryValuePaths;               ///< Finalized per-entry value paths without control placeholders.
+    RulePathList _entryValuePaths;               ///< Finalized per-entry value paths without control placeholders.
     Name _name;                                  ///< The optional name. Empty if undefined.
     Keys _keys;                                  ///< The key path(s) to the value(s).
     text::CaseSensitivity _caseSensitivity{

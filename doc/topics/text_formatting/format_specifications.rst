@@ -91,6 +91,24 @@ The ``escape`` option selects the destination syntax, such as ``json``, ``html``
 Choose these together according to where the fragment will be used.
 The :doc:`formatting and parsing reference </reference/text/formatting_and_parsing>` lists the available escape formats.
 
+Displaying Sensitive Arguments
+==============================
+
+A marked UTF-8 string or byte block appears as ``***`` even when the field requests truncation or escaping.
+The mask still participates in alignment.
+Expose a value only when the destination requires its contents.
+
+.. code-block:: cpp
+
+    auto value = el::String{"sample"_el};
+    value.markAsSensitive();
+    auto masked = el::StringFormat{"Value = {}"_el}.build(value); // Value = ***
+    auto exposed = el::StringFormat{"{:text:expose-sensitive}"_el}.build(value); // sample
+
+The flag affects only the selected field.
+The corresponding byte-block spelling is ``{:bytes:expose-sensitive}``.
+The exposed UTF-8 result retains its mark, so formatting it again masks it by default.
+
 Formatting Integer Identifiers and Counts
 =========================================
 

@@ -126,13 +126,13 @@ Its document representation is a renderer-neutral :cpp:class:`TextDocument <erbs
 Choose the conversion according to the information you need:
 
 * :cpp:func:`Exception::diagnostic() <erbsland::err::Exception::diagnostic>` returns the diagnostic for one exception.
-* :cpp:func:`Diagnostic::toTextDocument() <erbsland::err::Diagnostic::toTextDocument>` converts one diagnostic to a
-  document; :cpp:func:`Diagnostic::toString() <erbsland::err::Diagnostic::toString>` renders it as plain text.
+* :cpp:func:`Diagnostic::toTextDocument(policy) <erbsland::err::Diagnostic::toTextDocument>` converts one diagnostic to a
+  document; :cpp:func:`Diagnostic::toString(policy) <erbsland::err::Diagnostic::toString>` renders it as plain text.
 * :cpp:func:`DiagnosticHelper::toDiagnostic() <erbsland::err::DiagnosticHelper::toDiagnostic>` adapts a caught
   ``std::exception`` to one diagnostic.
-* :cpp:func:`DiagnosticHelper::toDocument() <erbsland::err::DiagnosticHelper::toDocument>` builds a document from the
+* :cpp:func:`DiagnosticHelper::toDocument(policy) <erbsland::err::DiagnosticHelper::toDocument>` builds a document from the
   exception and its preserved causes.
-* :cpp:func:`DiagnosticHelper::documentFromError() <erbsland::err::DiagnosticHelper::documentFromError>` builds the
+* :cpp:func:`DiagnosticHelper::documentFromError(error, policy) <erbsland::err::DiagnosticHelper::documentFromError>` builds the
   document when you already have a ``std::exception_ptr``.
 
 Foreign standard exceptions become escaped fallback diagnostics.
@@ -143,8 +143,11 @@ Building Diagnostic Documents
 
 :cpp:class:`ErrorDocumentBuilder <erbsland::err::ErrorDocumentBuilder>` supplies a consistent title, optional
 description, section headings, and source fields.
-Use its document root for domain-specific additions, then take the completed document with
-:cpp:func:`ErrorDocumentBuilder::takeDocument() <erbsland::err::ErrorDocumentBuilder::takeDocument>`.
+Override ``Diagnostic::buildDocument(builder)`` to populate the supplied builder.
+Start with ``addTitle()`` and use ``addSourceExcerpt()`` for original input.
+Use ``appendSourceExcerpt()`` to defer preparation of a whole excerpt section until permitted.
+The diagnostic takes the completed document after the override returns.
+
 See :doc:`/topics/err/writing_custom_exceptions` for custom exceptions and diagnostics.
 
 The shared document structure keeps related information together:
@@ -155,6 +158,17 @@ The shared document structure keeps related information together:
   :cpp:enumerator:`TextNodeType::CodeSnippet <erbsland::text::TextNodeType::Value::CodeSnippet>` nodes.
 * Each cause uses a “Caused By” heading followed by a ``Blockquote``, both with the ``diagnostic-cause`` style.
   The quote contains that cause's diagnostic and, if present, the next heading and quote pair.
+
+Use ``Application::reportError(error)`` for the usual application report.
+When building a document yourself, choose a ``DiagnosticPolicy`` explicitly.
+``DiagnosticPolicy::from(output)`` selects the interactive policy only when the stream reports interactive output.
+An empty stream pointer selects ``potentiallyStored()``.
+``DiagnosticPolicy::potentiallyStored()`` keeps locations and omits original input for logs, redirection, and unknown
+destinations.
+``DiagnosticPolicy::interactive()`` includes available source lines and masked argument listings.
+Original lines can contain literal passwords.
+The helper applies the same policy to every cause.
+``Exception::toString()`` remains a local description without excerpts.
 
 Developer-authored contexts and display text are trusted.
 Escape external values such as paths, command-line arguments, and native messages before rendering; use
@@ -186,6 +200,8 @@ Interface
 
 .. doxygentypedef:: erbsland::err::DiagnosticConstPtr
 .. doxygenclass:: erbsland::err::DiagnosticHelper
+    :members:
+.. doxygenclass:: erbsland::err::DiagnosticPolicy
     :members:
 .. doxygenclass:: erbsland::err::ErrorDocumentBuilder
     :members:

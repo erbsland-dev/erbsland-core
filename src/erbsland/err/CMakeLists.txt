@@ -10,8 +10,11 @@ target_sources(erbsland-core PRIVATE
         Diagnostic.hpp
         DiagnosticHelper.cpp
         DiagnosticHelper.hpp
+        DiagnosticPolicy.cpp
+        DiagnosticPolicy.hpp
         ErrorDocumentBuilder.cpp
         ErrorDocumentBuilder.hpp
+        ErrorDocumentBuilder_fwd.hpp
         Exception.cpp
         Exception.hpp
         Exception_fwd.hpp

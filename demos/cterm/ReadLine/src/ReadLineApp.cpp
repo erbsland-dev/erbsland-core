@@ -50,34 +50,26 @@ auto ReadLineApp::main() -> el::ExitCode {
             "Interactive terminal required"_el,
             "The ReadLine demo can only run in an interactive terminal. Use --help to inspect its options."_el}};
     }
-    startReadLine(std::move(settings));
+    loop()->invoke([this, settings = std::move(settings)]() mutable -> void { startReadLine(std::move(settings)); });
     return runMainEventLoop();
 }
 
 void ReadLineApp::cleanup() noexcept {
-    if (_updateTimer != nullptr) {
-        _updateTimer->stop();
+    if (_clockTimer != nullptr) {
+        _clockTimer->stop();
     }
     if (_readLine != nullptr) {
-        _readLine->stop();
+        _readLine->cancel();
     }
 }
 
 void ReadLineApp::startReadLine(el::cterm::ReadLineOptions settings) {
     writeClock(true);
     _readLine = el::cterm::ReadLine::create(terminal(), std::move(settings));
+    _readLine->events().onResult([this](const el::cterm::ReadLineResult &result) -> void { finishReadLine(result); });
     _readLine->start();
-    _updateTimer = loop()->createTimer([this]() -> void { updateReadLine(); });
-    _updateTimer->startFixedRate(el::Milliseconds{25});
-}
-
-void ReadLineApp::updateReadLine() {
-    const auto result = _readLine->update();
-    if (result.isIdle()) {
-        writeClock(false);
-        return;
-    }
-    finishReadLine(result);
+    _clockTimer = loop()->createTimer([this]() -> void { writeClock(false); });
+    _clockTimer->startFixedRate(el::Milliseconds{100});
 }
 
 void ReadLineApp::writeClock(const bool initial) {
@@ -106,8 +98,7 @@ void ReadLineApp::writeClock(const bool initial) {
 }
 
 void ReadLineApp::finishReadLine(const el::cterm::ReadLineResult &result) {
-    _updateTimer->stop();
-    _readLine->stop();
+    _clockTimer->stop();
     terminal()->setCursorVisible(true);
     terminal()->printLine("ReadLine status: "_el, statusText(result.status()));
     terminal()->printLine("Returned text: "_el, result.data());
@@ -122,10 +113,7 @@ auto ReadLineApp::statusText(const el::cterm::ReadLineStatus &status) -> el::Str
     if (status.isCancelled()) {
         return "cancelled"_el;
     }
-    if (status.isTimeout()) {
-        return "timeout"_el;
-    }
-    return "idle"_el;
+    return "timeout"_el;
 }
 
 }

@@ -39,12 +39,12 @@ auto PathErrorContext::setHelp(String help) noexcept -> PathErrorContext & {
 }
 
 auto PathErrorContext::setSourcePath(String sourcePath) noexcept -> PathErrorContext & {
-    _sourcePath = std::move(sourcePath);
+    _sourcePath = sourcePath.isSensitive() ? String{} : std::move(sourcePath);
     return *this;
 }
 
 auto PathErrorContext::setTargetPath(String targetPath) noexcept -> PathErrorContext & {
-    _targetPath = std::move(targetPath);
+    _targetPath = targetPath.isSensitive() ? String{} : std::move(targetPath);
     return *this;
 }
 

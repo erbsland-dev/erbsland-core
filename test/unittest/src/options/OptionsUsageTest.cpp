@@ -4,6 +4,7 @@
 #include "../core/ApplicationTestScope.hpp"
 
 #include <erbsland/CommandLineArguments.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/Option.hpp>
 #include <erbsland/OptionChoices.hpp>
@@ -298,9 +299,13 @@ public:
         REQUIRE(result.errorContext()->options() == options);
         auto manager = OptionManager{options};
         const auto text =
-            StringConverter{manager.errorDocument(result.errorContext().value()).toString()}.toStdString();
+            StringConverter{
+                manager.errorDocument(result.errorContext().value(), el::DiagnosticPolicy::potentiallyStored())
+                    .toString()}
+                .toStdString();
         REQUIRE(text.find("Usage:\n  tool [options]\n") != std::string::npos);
-        REQUIRE(text.find("3 │ abc\n") != std::string::npos);
+        REQUIRE(text.find("3 │ abc\n") == std::string::npos);
+        REQUIRE(text.find("Argument: 2") != std::string::npos);
         REQUIRE(text.find("View Full Help:\n  tool --help") != std::string::npos);
 
         options = Options::create();

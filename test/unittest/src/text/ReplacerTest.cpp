@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Tobias Erbsland - https://erbsland.dev
 // SPDX-License-Identifier: Apache-2.0
 
+#include <erbsland/EnvironmentVariables.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/LogicFailure.hpp>
 #include <erbsland/ParameterFailure.hpp>
@@ -8,6 +9,7 @@
 #include <erbsland/placeholder/Replacer.hpp>
 #include <erbsland/placeholder/ReplacerError.hpp>
 #include <erbsland/placeholder/Source.hpp>
+#include <erbsland/RegEx.hpp>
 #include <erbsland/StringEditor.hpp>
 #include <erbsland/StringJoins.hpp>
 #include <erbsland/StringMap.hpp>
@@ -77,6 +79,27 @@ class ReplacerTest final : public el::UnitTest {
     };
 
 public:
+    void testEnvironmentMarksEmptyAndFilteredSecrets() {
+        auto environment = el::system::EnvironmentVariables{};
+        auto replacer = el::text::placeholder::Replacer{};
+        replacer.addEnvironmentSource("process"_el, el::re::RegEx::compile("^ERBSLAND_TEST_PRIVATE$"_el));
+        replacer.addTextFilters();
+        const auto name = el::String{"ERBSLAND_TEST_PRIVATE"_el};
+        const auto previous = environment.get(name);
+        REQUIRE(environment.set(name, "  sample  "_el));
+        const auto result = replacer.replaceOrThrow("before ${process:ERBSLAND_TEST_PRIVATE,required|trim} after"_el);
+        REQUIRE(environment.set(name, ""_el));
+        const auto empty = replacer.replaceOrThrow("${process:ERBSLAND_TEST_PRIVATE,unsafe_raw}"_el);
+        if (previous) {
+            REQUIRE(environment.set(name, *previous));
+        } else {
+            REQUIRE(environment.remove(name));
+        }
+        REQUIRE_EQUAL(result, "before sample after"_el);
+        REQUIRE(result.isSensitive());
+        REQUIRE(empty.isSensitive());
+    }
+
     void testDefaultsAndRegistry() {
         auto replacer = ph::Replacer{};
         REQUIRE_THROWS_AS(el::err::LogicFailure, replacer.validate("plain"_el));

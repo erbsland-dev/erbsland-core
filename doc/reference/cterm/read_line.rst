@@ -10,7 +10,8 @@ Introduction
 ============
 
 :cpp:class:`erbsland::cterm::ReadLine <erbsland::cterm::ReadLine>` provides styled interactive text editing on a full-control terminal.
-It supports blocking and polling lifecycles, multiline input, history, inactivity timeouts, and deterministic cleanup.
+Both blocking and event-driven modes support multiline editing, history, inactivity timeouts, and automatic terminal
+cleanup.
 See :doc:`/topics/cterm/input` for complete usage and behavior.
 
 Usage
@@ -19,15 +20,20 @@ Usage
 Create the editor with :cpp:func:`erbsland::cterm::ReadLine::create() <erbsland::cterm::ReadLine::create>`, a
 :cpp:type:`erbsland::cterm::TerminalPtr <erbsland::cterm::TerminalPtr>`, and
 :cpp:class:`erbsland::cterm::ReadLineOptions <erbsland::cterm::ReadLineOptions>`.
-Use :cpp:func:`erbsland::cterm::ReadLine::waitForInput() <erbsland::cterm::ReadLine::waitForInput>` for a blocking
-prompt, or combine
-:cpp:func:`erbsland::cterm::ReadLine::start() <erbsland::cterm::ReadLine::start>`, :cpp:func:`erbsland::cterm::ReadLine::update() <erbsland::cterm::ReadLine::update>`, and
-:cpp:func:`erbsland::cterm::ReadLine::stop() <erbsland::cterm::ReadLine::stop>` with an application loop.
+Use ``waitForInput()`` for a blocking prompt.
+For asynchronous input, retain the editor, install handlers through ``events()`` and call ``start()`` on the running
+event loop.
+The first call to ``events()`` or ``start()`` binds the editor to that loop.
+Creating the editor and using blocking input require no event loop.
 
-Only :cpp:member:`erbsland::cterm::ReadLineStatus::Committed` is successful and carries entered text.
-The polling-only :cpp:member:`erbsland::cterm::ReadLineStatus::Idle`, cancellation, and timeout statuses carry an empty
-string.
-An active editor exclusively owns terminal output until it stops.
+Each start schedules a single operation.
+The editor restores the terminal and becomes inactive before it calls ``onResult()`` or ``onError()``.
+Either handler can start another operation immediately.
+Only :cpp:member:`erbsland::cterm::ReadLineStatus::Committed` carries text.
+User cancellation and timeout deliver an empty string.
+Calling ``cancel()`` or releasing the last editor owner suppresses pending delivery.
+Use the owner thread for cancellation, including cleanup after the loop exits.
+
 Horizontal input padding is represented by :cpp:class:`erbsland::block::MarginPair <erbsland::block::MarginPair>`;
 negative leading or trailing values are clamped to zero.
 
@@ -43,10 +49,11 @@ It renders a fixed bullet mask and transports a marked :cpp:type:`String <erbsla
 Errors and Preconditions
 ========================
 
-``ReadLine`` and ``ReadSecret`` raise ``TerminalError`` when interactive full-control output is unavailable.
-Starting an already active editor or updating an inactive editor violates the lifecycle precondition and raises
-``LogicFailure``.
-Calling ``stop()`` while inactive remains harmless.
+Blocking input throws ``TerminalError`` when interactive full-control output is unavailable.
+Asynchronous input reports operational failures through ``onError()``.
+Without a handler the exception propagates to the event loop.
+Starting overlapping operations or editing handlers from the wrong loop raises ``LogicFailure``.
+Calling ``cancel()`` on an inactive editor has no effect.
 
 Interface
 =========
@@ -56,6 +63,8 @@ Interface
 
 .. doxygentypedef:: erbsland::cterm::ReadLinePtr
 .. doxygenenum:: erbsland::cterm::ReadLineDisplayStyle
+.. doxygenclass:: erbsland::cterm::ReadLineEventEditor
+    :members:
 .. doxygenclass:: erbsland::cterm::ReadLineOptions
     :members:
 .. doxygentypedef:: erbsland::cterm::ReadLineResult

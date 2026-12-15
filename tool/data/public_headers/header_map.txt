@@ -470,6 +470,7 @@ cterm/ParagraphOptions.hpp;cterm/ParagraphOptions.hpp
 cterm/ParagraphSpacing.hpp;cterm/ParagraphSpacing.hpp
 cterm/ReadLine.hpp;cterm/ReadLine.hpp
 cterm/ReadLineDisplayStyle.hpp;cterm/ReadLineDisplayStyle.hpp
+cterm/ReadLineEventEditor.hpp;cterm/ReadLineEventEditor.hpp
 cterm/ReadLineOptions.hpp;cterm/ReadLineOptions.hpp
 cterm/ReadLineResult.hpp;cterm/ReadLineResult.hpp
 cterm/ReadLineStatus.hpp;cterm/ReadLineStatus.hpp
@@ -605,6 +606,8 @@ err/Diagnostic.hpp;Diagnostic.hpp
 err/Diagnostic.hpp;err/Diagnostic.hpp
 err/DiagnosticHelper.hpp;DiagnosticHelper.hpp
 err/DiagnosticHelper.hpp;err/DiagnosticHelper.hpp
+err/DiagnosticPolicy.hpp;DiagnosticPolicy.hpp
+err/DiagnosticPolicy.hpp;err/DiagnosticPolicy.hpp
 err/ErrorDocumentBuilder.hpp;ErrorDocumentBuilder.hpp
 err/ErrorDocumentBuilder.hpp;err/ErrorDocumentBuilder.hpp
 err/Exception.hpp;Exception.hpp

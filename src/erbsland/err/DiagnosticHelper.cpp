@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "DiagnosticHelper.hpp"
 
-#include "ErrorDocumentBuilder.hpp"
 #include "Exception.hpp"
 
 #include "impl/ExceptionDiagnostic.hpp"
@@ -26,18 +25,8 @@ using namespace text::literals;
 DiagnosticHelper::DiagnosticHelper(const std::exception &error) : _error{error} {
 }
 
-void DiagnosticHelper::appendCauseDocument(TextDocument &document, const DiagnosticConstPtr &diagnostic) {
-    if (diagnostic == nullptr) {
-        return;
-    }
-    const auto blockquote = document.addBlockquote();
-    const auto diagnosticDocument = diagnostic->toTextDocument();
-    for (const auto &child : diagnosticDocument.root()->children()) {
-        blockquote->add(child->clone());
-    }
-}
-
-void DiagnosticHelper::appendCauses(TextDocument &document, std::exception_ptr cause, std::size_t depth) {
+void DiagnosticHelper::appendCauses(
+    TextDocument &document, std::exception_ptr cause, std::size_t depth, DiagnosticPolicy policy) {
     auto *container = document.root().get();
     while (cause != nullptr && depth < cMaximumCauseDepth) {
         auto heading = container->add(TextNodeType::Heading);
@@ -59,7 +48,7 @@ void DiagnosticHelper::appendCauses(TextDocument &document, std::exception_ptr c
             diagnostic = std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("unknown_exception"_el));
             cause = nullptr;
         }
-        const auto diagnosticDocument = diagnostic->toTextDocument();
+        const auto diagnosticDocument = diagnostic->toTextDocument(policy);
         for (const auto &child : diagnosticDocument.root()->children()) {
             blockquote->add(child->clone());
         }
@@ -69,8 +58,8 @@ void DiagnosticHelper::appendCauses(TextDocument &document, std::exception_ptr c
     if (cause != nullptr) {
         auto blockquote = container->add(TextNodeType::Blockquote);
         blockquote->setStyle("diagnostic-cause"_el);
-        auto fallback =
-            std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("cause_chain_too_deep"_el))->toTextDocument();
+        auto fallback = std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("cause_chain_too_deep"_el))
+                            ->toTextDocument(policy);
         for (const auto &child : fallback.root()->children()) {
             blockquote->add(child->clone());
         }
@@ -91,33 +80,28 @@ auto DiagnosticHelper::toDiagnostic() -> DiagnosticConstPtr {
     return result;
 }
 
-auto DiagnosticHelper::toDocument() -> TextDocument {
-    auto document = TextDocument{};
-    document.root()->setStyle("error"_el);
-    const auto diagnosticDocument = toDiagnostic()->toTextDocument();
-    for (const auto &child : diagnosticDocument.root()->children()) {
-        document.root()->add(child->clone());
-    }
+auto DiagnosticHelper::toDocument(const DiagnosticPolicy policy) -> TextDocument {
+    auto document = toDiagnostic()->toTextDocument(policy);
     if (const auto libError = dynamic_cast<const Exception *>(&_error); libError != nullptr) {
-        appendCauses(document, libError->cause(), 0U);
+        appendCauses(document, libError->cause(), 0U, policy);
     }
     return document;
 }
 
-auto DiagnosticHelper::documentFromError(const std::exception_ptr &errorPtr) -> TextDocument {
+auto DiagnosticHelper::documentFromError(const std::exception_ptr &errorPtr, const DiagnosticPolicy policy)
+    -> TextDocument {
 
     if (errorPtr == nullptr) {
         return std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("no_exception_provided"_el))
-            ->toTextDocument();
+            ->toTextDocument(policy);
     }
     try {
         std::rethrow_exception(errorPtr);
-    } catch (const Exception &error) {
-        return DiagnosticHelper{error}.toDocument();
     } catch (const std::exception &error) {
-        return DiagnosticHelper{error}.toDocument();
+        return DiagnosticHelper{error}.toDocument(policy);
     } catch (...) {
-        return std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("unknown_exception"_el))->toTextDocument();
+        return std::make_shared<impl::ExceptionDiagnostic>(i18n::displayText("unknown_exception"_el))
+            ->toTextDocument(policy);
     }
 }
 

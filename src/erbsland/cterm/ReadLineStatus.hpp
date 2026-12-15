@@ -22,8 +22,6 @@ public: // operators
 public: // tests
     /// Test if text was committed.
     [[nodiscard]] constexpr auto isCommitted() const noexcept -> bool { return *this == Committed; }
-    /// Test if a non-blocking update found no terminal result.
-    [[nodiscard]] constexpr auto isIdle() const noexcept -> bool { return *this == Idle; }
     /// Test if the user cancelled the operation.
     [[nodiscard]] constexpr auto isCancelled() const noexcept -> bool { return *this == Cancelled; }
     /// Test if the inactivity timeout expired.
@@ -31,13 +29,11 @@ public: // tests
 
 public:
     static const ReadLineStatus Committed; ///< The user committed the entered text.
-    static const ReadLineStatus Idle;      ///< No terminal result is available yet.
     static const ReadLineStatus Cancelled; ///< The user cancelled the operation.
     static const ReadLineStatus Timeout;   ///< The inactivity timeout expired.
 };
 
 inline constexpr ReadLineStatus ReadLineStatus::Committed = Value::success<0>();
-inline constexpr ReadLineStatus ReadLineStatus::Idle = Value::failure<0>();
 inline constexpr ReadLineStatus ReadLineStatus::Cancelled = Value::failure<1>();
 inline constexpr ReadLineStatus ReadLineStatus::Timeout = Value::failure<2>();
 

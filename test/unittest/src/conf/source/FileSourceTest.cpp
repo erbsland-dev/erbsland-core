@@ -3,6 +3,8 @@
 
 #include "../ConfTestHelper.hpp"
 
+#include "../../core/ApplicationTestScope.hpp"
+
 #include <erbsland/conf/ConfError.hpp>
 #include <erbsland/conf/impl/constants/Limits.hpp>
 #include <erbsland/conf/impl/source/FileSource.hpp>
@@ -10,9 +12,12 @@
 #include <erbsland/conf/Source.hpp>
 #include <erbsland/conf/StdFormat.hpp>
 #include <erbsland/conf/vr/Rules.hpp>
+#include <erbsland/DiagnosticHelper.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Path.hpp>
 #include <erbsland/PathContent.hpp>
 #include <erbsland/String.hpp>
+#include <erbsland/TextDocument.hpp>
 
 #include <filesystem>
 
@@ -204,7 +209,42 @@ public:
         }
     }
 
-    void testValidatedSecretFileValuesSuppressCodeSnippets() {
+    void testResolvedCredentialNeverEntersValidationDiagnostic() {
+        auto scope = ApplicationTestScope<>{};
+        auto secret = el::String{"UniqueResolvedCredential"_el};
+        secret.markAsSensitive();
+        auto parser = Parser{};
+        parser.setPlaceholderVariableSource({{{"item"_el, secret}}}, "protected"_el);
+        const auto filePath = createTestFile("[settings]\nvalue: \"lit-prefix ${protected:item}\"\n"_el);
+        const auto document = parser.parseFileOrThrow(el::path::Path{filePath});
+        const auto rules = vr::Rules::createFromDocument(
+            Parser{}.parseTextOrThrow("[settings.value]\ntype: \"text\"\nchars: \"digits\"\n"_el));
+        try {
+            rules->validate(document, 1);
+            REQUIRE(false);
+        } catch (const ConfError &error) {
+            REQUIRE_EQUAL(error.context().namePath()->toText(), "settings.value"_el);
+            REQUIRE(error.context().location().has_value());
+            REQUIRE_FALSE(error.reason().contains(secret));
+            REQUIRE_FALSE(error.description().contains(secret));
+            REQUIRE_FALSE(error.title().contains(secret));
+            REQUIRE_FALSE(el::String{error.what()}.contains(secret));
+            REQUIRE(error.cause() == nullptr);
+            const auto outer = el::err::Exception{"Configuration failed."_el, std::current_exception()};
+            const auto interactive =
+                el::err::DiagnosticHelper{outer}.toDocument(el::DiagnosticPolicy::interactive()).toString();
+            REQUIRE(interactive.contains("lit-prefix ${protected:item}"_el));
+            REQUIRE_FALSE(interactive.contains(secret));
+            const auto redirected =
+                el::err::DiagnosticHelper{outer}.toDocument(el::DiagnosticPolicy::potentiallyStored()).toString();
+            REQUIRE(redirected.contains("settings.value"_el));
+            REQUIRE_FALSE(redirected.contains("lit-prefix"_el));
+            REQUIRE_FALSE(redirected.contains(secret));
+        }
+    }
+
+    void testValidatedSecretFileValuesKeepInteractiveExcerpts() {
+        auto applicationScope = ApplicationTestScope<>{};
         const auto ruleDocument = Parser{}.parseTextOrThrow(
             "[credentials.password]\n"
             "type: \"text\"\n"
@@ -219,7 +259,13 @@ public:
         } catch (const ConfError &error) {
             REQUIRE(error.context().filePath().has_value());
             REQUIRE(error.context().location().has_value());
-            REQUIRE_FALSE(error.context().codeSnippet().has_value());
+            REQUIRE(error.context().codeSnippet().has_value());
+            REQUIRE(error.diagnostic()
+                    ->toTextDocument(el::DiagnosticPolicy::interactive())
+                    .toString()
+                    .contains("password: \"SECRET\""_el));
+            REQUIRE_FALSE(
+                error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()).contains("password:"_el));
         }
 
         const auto validFilePath = createTestFile("[credentials]\npassword: \"secret\"\n"_el);
@@ -231,7 +277,9 @@ public:
         } catch (const ConfError &error) {
             REQUIRE(error.context().filePath().has_value());
             REQUIRE(error.context().location().has_value());
-            REQUIRE_FALSE(error.context().codeSnippet().has_value());
+            REQUIRE(error.context().codeSnippet().has_value());
+            REQUIRE_FALSE(
+                error.diagnostic()->toString(el::DiagnosticPolicy::potentiallyStored()).contains("password:"_el));
         }
     }
 };

@@ -162,8 +162,8 @@ void RulesFromDocument::processDependencies(const conf::ValuePtr &node) {
         auto sourceSpecified = false;
         auto targetSpecified = false;
         auto mode = vr::DependencyMode{vr::DependencyMode::Undefined};
-        NamePathList sourcePaths;
-        NamePathList targetPaths;
+        RulePathList sourcePaths;
+        RulePathList targetPaths;
         String errorMessage;
         for (const auto &child : dependencyNode->childrenImpl()) {
             try {
@@ -192,7 +192,7 @@ void RulesFromDocument::processDependencies(const conf::ValuePtr &node) {
                                 "This implementation does not support more than 10 '{}' paths in one 'vr_dependency'"_el}
                                 .build(child->name().asText()));
                     }
-                    NamePathList paths;
+                    RulePathList paths;
                     for (const auto &namePathText : namePathTexts) {
                         NamePath path;
                         try {
@@ -202,7 +202,7 @@ void RulesFromDocument::processDependencies(const conf::ValuePtr &node) {
                                 StringFormat{"A name path in '{}' in 'vr_dependency' is not valid"_el}.build(
                                     child->name().asText()));
                         }
-                        paths.emplace_back(std::move(path));
+                        paths.push_back({std::move(path), namePathText});
                     }
                     if (child->name() == Name::vrName(Name::VR::DepSource)) {
                         sourcePaths = std::move(paths);
@@ -297,8 +297,13 @@ void RulesFromDocument::processKey(const conf::ValuePtr &node) {
         KeyDefinition::Keys keys;
         for (const auto &keyPath : keyPaths) {
             try {
-                keys.emplace_back(NamePath::fromText(keyPath->asText()));
+                const auto text = keyPath->asText();
+                keys.push_back({NamePath::fromText(text), text});
             } catch (const ConfError &error) {
+                if (keyPath->isSecret()) {
+                    throwValidationError(
+                        "A name path in 'key' in 'vr_key' is not valid"_el, keyPath->namePath(), keyPath->location());
+                }
                 throwValidationError(
                     StringFormat{"A name path in 'key' in 'vr_key' is not valid: {}"_el}.build(error.description()),
                     keyPath->namePath(),

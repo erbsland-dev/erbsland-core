@@ -104,6 +104,7 @@ Application Service Patterns
     o.userLookup() -> system::UserLookup& // access shared identity lookup
     o.resources() -> const resource::Resources& // access compiled resources through a lazy shared manager
     o.enableLastErrorDump([mode]) // retain recent errors and display them on failure or after every run
+    o.reportError(error) // report a caught or captured exception to the current standard error destination
     o.terminal()/systemOutputStyle() -> T // access terminal integration and presentation
     o.loop()/eventRegistry()/createEventThread() -> T // access shared event services
 

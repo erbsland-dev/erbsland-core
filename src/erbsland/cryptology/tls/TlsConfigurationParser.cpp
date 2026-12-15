@@ -190,26 +190,30 @@ auto TlsConfigurationParser::loadIdentity(const conf::ValuePtr &section, const b
 
 auto TlsConfigurationParser::loadCertificateBundle(const conf::ValuePtr &value, const text::String &errorMessage)
     -> X509CertificateBundle {
-    const auto filePath = resolveFile(value);
     try {
+        const auto filePath = resolveFile(value);
         return X509CertificateBundle::fromFileOrThrow(filePath);
+    } catch (const conf::ConfError &) {
+        throw;
     } catch (const RuntimeError &) {
         throw conf::ConfError{
             conf::ConfErrorContext{
                 conf::ConfErrorCategory::Validation, errorMessage, value->namePath(), value->location()},
-            std::current_exception()};
+            value->isSecret() ? nullptr : std::current_exception()};
     }
 }
 
 auto TlsConfigurationParser::loadSigningPrivateKey(const conf::ValuePtr &value, const conf::ValuePtr &password)
     -> SigningPrivateKey {
-    const auto filePath = resolveFile(value);
     try {
+        const auto filePath = resolveFile(value);
         if (password != nullptr) {
             // Presence selects encrypted input; an existing empty vault value is a real empty password, not absence.
             return SigningPrivateKey::fromEncryptedFileOrThrow(filePath, password->asText());
         }
         return SigningPrivateKey::fromFileOrThrow(filePath);
+    } catch (const conf::ConfError &) {
+        throw;
     } catch (const RuntimeError &) {
         throw conf::ConfError{
             conf::ConfErrorContext{
@@ -217,7 +221,7 @@ auto TlsConfigurationParser::loadSigningPrivateKey(const conf::ValuePtr &value, 
                 "Failed to load the PKCS#8 TLS signing key."_el,
                 value->namePath(),
                 value->location()},
-            std::current_exception()};
+            value->isSecret() || (password && password->isSecret()) ? nullptr : std::current_exception()};
     }
 }
 

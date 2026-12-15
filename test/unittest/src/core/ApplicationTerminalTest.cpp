@@ -7,9 +7,12 @@
 
 #include <erbsland/AnyStringBuilderStream.hpp>
 #include <erbsland/Application.hpp>
+#include <erbsland/conf/ConfError.hpp>
 #include <erbsland/core/impl/application_data/ApplicationTerminalData.hpp>
 #include <erbsland/core/impl/ApplicationDataImpl.hpp>
 #include <erbsland/cterm/Terminal.hpp>
+#include <erbsland/cterm/TerminalStream.hpp>
+#include <erbsland/DiagnosticPolicy.hpp>
 #include <erbsland/Literals.hpp>
 #include <erbsland/OptionHelp.hpp>
 #include <erbsland/OptionModule.hpp>
@@ -52,6 +55,20 @@ class ApplicationTerminalTest final : public el::UnitTest {
         std::atomic<std::size_t> writtenBytes{}; ///< Bytes delivered to the native stream.
         std::atomic<int> flushCount{};           ///< Native flush calls.
         bool failOnFlush{false};                 ///< Whether native flush should fail.
+    };
+
+    /// Redirect standard error after the reporter selects its policy but before rendering starts.
+    class RedirectingError final : public el::err::Exception {
+    public:
+        RedirectingError() : Exception{"Selected destination"_el} {}
+
+        [[nodiscard]] auto diagnostic() const -> el::err::DiagnosticConstPtr override {
+            redirect = el::stream::redirectStdErr(replacement);
+            return Exception::diagnostic();
+        }
+
+        const el::stream::AnyStringBuilderStreamPtr replacement = el::stream::AnyStringBuilderStream::create();
+        mutable el::stream::StandardStreamRedirect redirect;
     };
 
     class TestApplication final : public el::core::Application {
@@ -160,7 +177,7 @@ public:
         REQUIRE_EQUAL(output, std::string{});
     }
 
-    void testPlainSystemOutputUsesRootErrorStyleOnly() {
+    void testSystemOutputIgnoresErrorStyleForRouting() {
         const auto output = el::stream::AnyStringBuilderStream::create();
         const auto error = el::stream::AnyStringBuilderStream::create();
         auto outputRedirect = el::stream::redirectStdOut(output);
@@ -182,7 +199,52 @@ public:
         errorDocument.addParagraph()->addText("real error"_el);
         data.terminal().get()->renderSystemOutput(errorDocument);
 
-        REQUIRE_EQUAL(toStdString(error), std::string{"    real error\n"});
+        REQUIRE_EQUAL(toStdString(output), std::string{"embedded parser error\n    real error\n"});
+        REQUIRE_EQUAL(toStdString(error), std::string{});
+    }
+
+    void testDiagnosticUsesEffectiveErrorDestinationWithInteractiveStdout() {
+        auto scope = ApplicationTestScope<TestApplication>{};
+        auto &app = scope.app();
+        app.setInteractive(true);
+        const auto capture = el::stream::AnyStringBuilderStream::create();
+        const auto redirect = el::stream::redirectStdErr(capture);
+        app.enableTerminal();
+        auto context = el::conf::ConfErrorContext{el::conf::ConfErrorCategory::Syntax, "Test input failed."_el};
+        context.setCodeSnippet(
+            el::text::CodeSnippet{el::StringList{"literal-source-line"_el}, el::LineIndex::zero(), "elcl"_el});
+        const auto cause = std::make_exception_ptr(el::conf::ConfError{context});
+        const auto error = el::err::Exception{"Test operation failed."_el, cause};
+        REQUIRE_FALSE(el::DiagnosticPolicy::from({}).includeSourceExcerpts());
+        REQUIRE_FALSE(el::DiagnosticPolicy::from(capture).includeSourceExcerpts());
+        REQUIRE(el::DiagnosticPolicy::from(el::stdOut()).includeSourceExcerpts());
+        app.reportError(error);
+        REQUIRE(capture->toU8String().contains("Test input failed."_el));
+        REQUIRE_FALSE(capture->toU8String().contains("literal-source-line"_el));
+        requireMissing(app.backend->output(), "Test input failed.");
+        const auto terminalError = el::cterm::TerminalStream::create(app.terminal());
+        const auto terminalRedirect = el::stream::redirectStdErr(terminalError);
+        app.reportError(std::make_exception_ptr(error));
+        requireContains(app.backend->output(), "literal-source-line");
+        const auto retained = el::stream::AnyStringBuilderStream::create();
+        const auto nested = el::stream::redirectStdErr(retained);
+        app.reportError(std::make_exception_ptr(error));
+        REQUIRE(retained->toU8String().contains("Test operation failed."_el));
+        REQUIRE(retained->toU8String().contains("Test input failed."_el));
+        REQUIRE_FALSE(retained->toU8String().contains("literal-source-line"_el));
+    }
+
+    void testReportErrorKeepsAndFlushesSelectedDestination() {
+        auto scope = ApplicationTestScope<TestApplication>{};
+        const auto native = std::make_shared<RecordingNativeOutputStream>();
+        const auto selected = std::make_shared<el::stream::impl::StandardTextOutputStream>(native);
+        const auto redirect = el::stream::redirectStdErr(selected);
+        const auto error = RedirectingError{};
+        scope.app().reportError(error);
+        REQUIRE(native->writtenBytes.load() > 0U);
+        REQUIRE_EQUAL(native->flushCount.load(), 1);
+        REQUIRE(error.replacement->toU8String().isEmpty());
+        REQUIRE(el::stream::stdErrTarget() == error.replacement);
     }
 
     void testInteractiveSystemOutputRespectsOutputGuard() {

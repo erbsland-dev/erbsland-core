@@ -29,7 +29,7 @@ constexpr std::array<::erbsland::i18n::impl::DisplayTextDomainEntry, 1> DisplayT
     {"last_error_dump_title"_el, "Recent Error Log Entries"_el},
 }};
 
-constexpr std::array<::erbsland::i18n::impl::DisplayTextDomainEntry, 127> DisplayTextCore::cEntries2{{
+constexpr std::array<::erbsland::i18n::impl::DisplayTextDomainEntry, 129> DisplayTextCore::cEntries2{{
     {"application_name_fallback"_el, "application"_el},
     {"argument_index_label"_el, "Argument"_el},
     {"author_label"_el, "Author"_el},
@@ -136,6 +136,8 @@ constexpr std::array<::erbsland::i18n::impl::DisplayTextDomainEntry, 127> Displa
     {"unexpected_positional_argument_description"_el, "\"{}\" does not match any positional argument accepted by this command."_el},
     {"unexpected_value_type_description"_el, "The marked value does not meet the requirements of this option."_el},
     {"unexpected_value_type_title"_el, "Invalid option value"_el},
+    {"unfinished_argument_description"_el, "Close the quoted argument or complete the backslash escape."_el},
+    {"unfinished_argument_title"_el, "Incomplete command-line argument"_el},
     {"unknown_help_name_description"_el, "No module, option or choice matches \"{}\". Use --help to browse available commands and options."_el},
     {"unknown_help_name_title"_el, "No matching help found"_el},
     {"unknown_module_description"_el, "\"{}\" is not an available command. Choose one of the commands listed below."_el},

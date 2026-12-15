@@ -23,6 +23,7 @@ target_sources(erbsland-core PRIVATE
         LogLineFormatter_fwd.hpp
         LogManagerData.cpp
         LogManagerData.hpp
+        LogManagerData_flush.cpp
         LogManagerData_fwd.hpp
         LogWriterBinding.hpp
         SyslogLogWriter.cpp

@@ -24,6 +24,8 @@ public:
     ~NativeOutputStream() override = default;
 
 public:
+    /// Test whether the native output handle is an interactive terminal.
+    [[nodiscard]] virtual auto isInteractive() const noexcept -> bool { return false; }
     /// Write raw bytes to the native stream.
     /// @param bytes The bytes to write.
     /// @throws stream::StreamError If the native stream cannot write all bytes.
@@ -39,14 +41,20 @@ public:
     virtual void abort() noexcept = 0;
 };
 
+/// Test whether native stdout and stderr share the same device for application terminal routing.
+/// @tested{ApplicationTerminalTest}
+[[nodiscard]] auto standardOutputsShareDevice() noexcept -> bool;
+
 /// Create a borrowed native wrapper for one of the process standard output streams.
 /// @param stream The standard stream to wrap.
 /// @return A native output stream wrapper.
 /// @throws stream::StreamError If the process standard stream is not available.
 [[nodiscard]] auto createNativeStandardOutputStream(NativeStandardStream stream) -> NativeOutputStreamPtr;
 /// Create a borrowed native wrapper for the process standard input stream.
+/// @param settings The settings to apply before the first background read.
 /// @return A native input stream wrapper.
 /// @throws stream::StreamError If the process standard input stream is not available.
-[[nodiscard]] auto createNativeStandardInputStream() -> ByteInputStreamPtr;
+/// @tested{StandardStreamsTest}
+[[nodiscard]] auto createNativeStandardInputStream(const InputStreamSettings &settings) -> ByteInputStreamPtr;
 
 }

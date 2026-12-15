@@ -17,7 +17,6 @@
 #include "../OptionSet.hpp"
 #include "../OptionType.hpp"
 
-#include "../../err/DiagnosticHelper.hpp"
 #include "../../err/ErrorDocumentBuilder.hpp"
 #include "../../i18n/DisplayText.hpp"
 #include "../../text/EscapeFormat.hpp"
@@ -172,13 +171,14 @@ auto OptionDocumentBuilder::versionDocument(const String &) const -> TextDocumen
     return document;
 }
 
-auto OptionDocumentBuilder::errorDocument(const OptionErrorContext &errorContext) const -> TextDocument {
-    auto builder = err::ErrorDocumentBuilder{
+void OptionDocumentBuilder::buildErrorDocument(
+    err::ErrorDocumentBuilder &builder, const OptionErrorContext &errorContext) const {
+    builder.addTitle(
         errorContext.title().isEmpty() ? defaultErrorTitle(errorContext.reason()) : errorContext.title(),
-        errorContext.description()};
-    auto document = builder.takeDocument();
+        errorContext.description());
+    auto &document = builder.document();
     appendErrorSource(document, errorContext);
-    appendCommandLineSnippet(document, errorContext);
+    builder.appendSourceExcerpt([&](TextDocument &target) -> void { appendCommandLineSnippet(target, errorContext); });
     if (!errorContext.suggestions().isEmpty()) {
         appendHeading(document.root(), i18n::displayText("options.did_you_mean_heading"_el));
         auto list = document.add(NodeType::TermList);
@@ -194,7 +194,6 @@ auto OptionDocumentBuilder::errorDocument(const OptionErrorContext &errorContext
         document.addLineBreak();
     }
     appendFullHelpCommand(document, errorContext);
-    return document;
 }
 
 void OptionDocumentBuilder::appendHeading(const TextNodePtr &parent, String title) const {

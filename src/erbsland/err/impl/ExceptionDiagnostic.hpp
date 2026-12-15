@@ -38,8 +38,10 @@ public: // implement Diagnostic
     [[nodiscard]] auto sourceName() const noexcept -> text::String override;
     [[nodiscard]] auto sourcePath() const noexcept -> text::String override;
     [[nodiscard]] auto location() const noexcept -> unit::CodeLocation override;
-    [[nodiscard]] auto toString() const noexcept -> text::String override;
-    [[nodiscard]] auto toTextDocument() const -> text::TextDocument override;
+    [[nodiscard]] auto toString(DiagnosticPolicy policy) const noexcept -> text::String override;
+
+protected: // implement Diagnostic
+    void buildDocument(ErrorDocumentBuilder &builder) const override;
 
 private:
     text::String _message;        ///< Diagnostic message.

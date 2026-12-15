@@ -4,6 +4,8 @@
 
 #include "Source.hpp"
 
+#include "../../re/RegEx_fwd.hpp"
+
 namespace erbsland::text::placeholder {
 
 /// Built-in environment-variable placeholder source.
@@ -18,7 +20,9 @@ class EnvironmentSource final : public Source {
 
 public:
     /// Create the environment source with `env` or a custom registered name.
-    explicit EnvironmentSource(const String &name = {});
+    /// @param name The registered source name, or empty for `env`.
+    /// @param secretNamePattern Optional replacement for the default secret variable name search pattern.
+    explicit EnvironmentSource(const String &name = {}, re::ConstRegExPtr secretNamePattern = {});
 
 public:
     [[nodiscard]] auto sourceNames() const -> StringList override;
@@ -32,7 +36,8 @@ private:
     static void applyFlag(Parameters &parameters, const String &flag);
 
 private:
-    String _name; ///< Registered source name.
+    String _name;                         ///< Registered source name.
+    re::ConstRegExPtr _secretNamePattern; ///< Pattern searched in the environment variable name.
 };
 
 }
